@@ -49,19 +49,29 @@ final class IconGenerator {
     }
     private IconGenerator() {}
 
-    static Component run(Minecraft mc, boolean all) {
+    static final String PACK_DIR = "MobMapIcons-Generated";
+    static final String PACK_ID = "file/" + PACK_DIR;
+
+    /** made = icons written this run; message = one line for chat and log. */
+    record Result(int made, Component message) {}
+
+    /**
+     * rebuild = false: only mobs with no icon at all (not in other packs or mods, and not already in our pack folder).
+     * rebuild = true: empty our pack first and make everything again. previews = also write the head/body/side previews.
+     */
+    static Result run(Minecraft mc, boolean rebuild, boolean previews) {
         long start = System.currentTimeMillis();
         Path game = mc.gameDirectory.toPath();
         Path work = game.resolve("mobmapicons");
-        Path pack = game.resolve("resourcepacks").resolve("MobMapIcons-Generated");
+        Path pack = game.resolve("resourcepacks").resolve(PACK_DIR);
         Path faces = pack.resolve("assets/ftblibrary/textures/faces");
         List<String> report = new ArrayList<>();
         report.add("entity,category,ftb_icon_before,head,icon,note");
         int made = 0, heads = 0, bodies = 0, eggs = 0, failed = 0;
         TextureTarget target = new TextureTarget(N, N, true, Minecraft.ON_OSX);
         try {
-            deleteTree(pack);
-            deleteTree(work.resolve("preview"));
+            if (rebuild) deleteTree(pack);
+            if (previews) deleteTree(work.resolve("preview"));
             Files.createDirectories(faces);
             Files.writeString(pack.resolve("pack.mcmeta"),
                     "{\"pack\":{\"pack_format\":34,\"description\":\"Mob Map Icons: generated icons\"}}\n", StandardCharsets.UTF_8);
@@ -69,10 +79,12 @@ final class IconGenerator {
             for (EntityType<?> type : BuiltInRegistries.ENTITY_TYPE) {
                 ResourceLocation id = BuiltInRegistries.ENTITY_TYPE.getKey(type);
                 String ftb = ftbIcon(rm, id);
+                Path file = faces.resolve(id.getNamespace() + "/" + id.getPath() + ".png");
+                if (!ftb.equals("none") && !previews) continue;     // has an icon from FTB or another pack
+                if (Files.exists(file) && !previews) continue;      // we made it in an earlier run
                 Entity e;
                 try { e = type.create(mc.level); } catch (Throwable t) { e = null; }
                 if (!(e instanceof LivingEntity le) || e instanceof Player || e instanceof ArmorStand) continue;
-                if (!ftb.equals("none") && !all) continue;
                 String headHow = "none", used, note = "";
                 NativeImage head = null, body = null, side = null, icon;
                 EntityRenderDispatcher d = mc.getEntityRenderDispatcher();
@@ -105,13 +117,14 @@ final class IconGenerator {
                     else { icon = null; used = "failed"; failed++; }
                 }
                 String flat = id.getNamespace() + "__" + id.getPath().replace('/', '_');
-                if (head != null) save(head, work.resolve("preview/head/" + flat + ".png"));
-                if (body != null) save(body, work.resolve("preview/body/" + flat + ".png"));
-                if (side != null) { save(side, work.resolve("preview/side/" + flat + ".png")); side.close(); }
-                if (icon != null) {
-                    save(icon, work.resolve("preview/final/" + flat + ".png"));
-                    if (ftb.equals("none")) { save(icon, faces.resolve(id.getNamespace() + "/" + id.getPath() + ".png")); made++; }
+                if (previews) {
+                    if (head != null) save(head, work.resolve("preview/head/" + flat + ".png"));
+                    if (body != null) save(body, work.resolve("preview/body/" + flat + ".png"));
+                    if (side != null) save(side, work.resolve("preview/side/" + flat + ".png"));
+                    if (icon != null) save(icon, work.resolve("preview/final/" + flat + ".png"));
                 }
+                if (side != null) side.close();
+                if (icon != null && ftb.equals("none") && !Files.exists(file)) { save(icon, file); made++; }
                 if (head != null && head != icon) head.close();
                 if (body != null && body != icon) body.close();
                 if (icon != null) icon.close();
@@ -122,22 +135,28 @@ final class IconGenerator {
             Files.write(work.resolve("report.csv"), report, StandardCharsets.UTF_8);
         } catch (IOException ex) {
             MobMapIcons.LOG.error("Could not write icons", ex);
-            return Component.literal("Mob Map Icons: could not write files: " + ex.getMessage());
+            return new Result(0, Component.literal("Mob Map Icons: could not write files: " + ex.getMessage()));
         } finally {
             target.destroyBuffers();
             mc.getMainRenderTarget().bindWrite(true);
         }
-        String msg = String.format("Mob Map Icons: %d new icons (%d heads, %d whole mobs, %d egg badges, %d failed) in %.1f s. Pack: resourcepacks/MobMapIcons-Generated",
-                made, heads, bodies, eggs, failed, (System.currentTimeMillis() - start) / 1000.0);
+        String msg = String.format("Mob Map Icons: %d new map icons (looked at %d mobs: %d heads, %d whole mobs, %d egg badges, %d not drawable) in %.1f s",
+                made, heads + bodies + eggs + failed, heads, bodies, eggs, failed, (System.currentTimeMillis() - start) / 1000.0);
         MobMapIcons.LOG.info(msg);
-        return Component.literal(msg);
+        return new Result(made, Component.literal(msg));
     }
 
-    /** "png", "json", "invisible" when FTB Library already has an icon (or a hide marker) for this mob, else "none". */
+    /**
+     * "png", "json", "invisible" when FTB Library, a mod or another resource pack already has an icon (or a hide marker)
+     * for this mob, else "none". Icons from our own pack don't count.
+     */
     private static String ftbIcon(ResourceManager rm, ResourceLocation id) {
-        for (String ext : new String[]{"png", "json", "invisible"})
-            if (rm.getResource(ResourceLocation.fromNamespaceAndPath("ftblibrary",
-                    "textures/faces/" + id.getNamespace() + "/" + id.getPath() + "." + ext)).isPresent()) return ext;
+        for (String ext : new String[]{"png", "json", "invisible"}) {
+            ResourceLocation loc = ResourceLocation.fromNamespaceAndPath("ftblibrary",
+                    "textures/faces/" + id.getNamespace() + "/" + id.getPath() + "." + ext);
+            for (net.minecraft.server.packs.resources.Resource r : rm.getResourceStack(loc))
+                if (!PACK_ID.equals(r.sourcePackId())) return ext;
+        }
         return "none";
     }
 

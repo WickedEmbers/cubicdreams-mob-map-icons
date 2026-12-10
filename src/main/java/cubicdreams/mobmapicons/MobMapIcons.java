@@ -1,6 +1,5 @@
 package cubicdreams.mobmapicons;
 
-import com.mojang.brigadier.arguments.BoolArgumentType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.commands.Commands;
@@ -15,6 +14,7 @@ import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
@@ -22,20 +22,24 @@ import net.neoforged.neoforge.common.NeoForge;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Client-only. /mapicons generate [all] makes icons for mobs that have no FTB Chunks map icon. */
+/**
+ * Client-only. On every world join it makes FTB Chunks map icons for mobs that have none, turns its resource pack on
+ * and reloads when something changed. /mapicons generate does the same by hand; /mapicons regenerate starts over.
+ */
 @Mod(value = MobMapIcons.MODID, dist = Dist.CLIENT)
 public final class MobMapIcons {
     public static final String MODID = "cubicdreams_mob_map_icons";
     public static final Logger LOG = LoggerFactory.getLogger("MobMapIcons");
     private static final boolean AUTORUN = Boolean.getBoolean("cubicdreams_mob_map_icons.autorun");
     private static boolean autoWorldRequested;
-    private static int autoTicks;
+    private static int joinTicks;
     private static Boolean pending; // set by the command, run on the next client tick (outside command handling)
 
     public MobMapIcons(IEventBus modBus, net.neoforged.fml.ModContainer container) {
         LOG.info("Mob Map Icons {}", container.getModInfo().getVersion());
         NeoForge.EVENT_BUS.addListener(MobMapIcons::commands);
         NeoForge.EVENT_BUS.addListener(MobMapIcons::tick);
+        NeoForge.EVENT_BUS.addListener(MobMapIcons::loggedOut);
         if (AUTORUN) NeoForge.EVENT_BUS.addListener(MobMapIcons::titleScreen);
         if (Boolean.getBoolean("cubicdreams_mob_map_icons.mapcheck")) {
             try { Class.forName("cubicdreams.mobmapicons.dev.MapCheck").getMethod("init").invoke(null); } // dev source set only
@@ -44,25 +48,28 @@ public final class MobMapIcons {
     }
 
     private static void commands(RegisterClientCommandsEvent e) {
-        e.getDispatcher().register(Commands.literal("mapicons").then(Commands.literal("generate")
-                .executes(c -> { pending = false; return 1; })
-                .then(Commands.argument("all", BoolArgumentType.bool())
-                        .executes(c -> { pending = BoolArgumentType.getBool(c, "all"); return 1; }))));
+        e.getDispatcher().register(Commands.literal("mapicons")
+                .then(Commands.literal("generate").executes(c -> { pending = false; return 1; }))
+                .then(Commands.literal("regenerate").executes(c -> { pending = true; return 1; })));
     }
+
+    private static void loggedOut(ClientPlayerNetworkEvent.LoggingOut e) { joinTicks = 0; }
 
     private static void tick(ClientTickEvent.Post e) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
-        if (pending != null) {
-            boolean all = pending;
+        if (pending != null) {          // commands run here, outside command handling
+            boolean rebuild = pending;
             pending = null;
-            Component msg = IconGenerator.run(mc, all);
-            mc.player.displayClientMessage(msg, false);
-        } else if (AUTORUN) {
-            // Test runs go through the real chat command, so the command itself is tested too.
-            if (++autoTicks == 60) mc.player.connection.sendCommand("mapicons generate true");
-            else if (autoTicks == 120 && !Boolean.getBoolean("cubicdreams_mob_map_icons.mapcheck")) mc.stop();
+            AutoIcons.generateAndApply(mc, rebuild, rebuild && AUTORUN, false);
+            return;
         }
+        if (++joinTicks == AutoIcons.DELAY_TICKS) {
+            AutoIcons.generateAndApply(mc, false, false, true);
+        }
+        // Test runs: quit once the automatic run is done and any resource reload has finished.
+        if (AUTORUN && AutoIcons.lastRunDone && mc.getOverlay() == null && joinTicks > AutoIcons.DELAY_TICKS + 100
+                && !Boolean.getBoolean("cubicdreams_mob_map_icons.mapcheck")) mc.stop();
     }
 
     /** Test runs only: make (or open) a creative test world straight from the title screen. */

@@ -7,16 +7,22 @@ Gives every mob a picture on the FTB Chunks map (M) instead of a red or white do
 No other mods' art is shipped.
 
 ## How it works
-- Client-only NeoForge mod. `/mapicons generate` (or `/mapicons generate true` to include mobs that already have an icon, for previews).
-- For each living mob type it creates the mob in memory (never spawned), checks whether FTB Library already has an icon
-  (`assets/ftblibrary/textures/faces/<mod>/<mob>.png|.json|.invisible`), and if not:
-  1. finds the head: vanilla-style models by `HeadedModel`, `AgeableListModel.headParts()`, or a part named `head`
-     (else containing "head", else "neck"); GeckoLib models by bone name, same rule;
-  2. hides everything else (ModelPart.skipDraw / GeoBone.setHidden), renders off screen (256x256, the way the inventory
+- Client-only NeoForge mod. Every time you join a world (single player or server), it waits 2 seconds, then:
+  1. goes through every mob type the game knows (so it adapts to whatever mods are installed) and skips those that
+     already have an FTB Chunks icon (from FTB Library, a mod or another resource pack) or were made in an earlier run;
+  2. for each remaining mob, creates it in memory (never spawned), finds the head: vanilla-style models by
+     `HeadedModel`, `AgeableListModel.headParts()`, or a part named `head` (else containing "head", else "neck");
+     GeckoLib models by bone name, same rule; hides everything else, renders off screen (256x256, the way the inventory
      draws the player), crops, re-renders to fill the canvas, shrinks to 14x14 and adds a 1-pixel dark outline (16x16);
-  3. if there is no head: a whole-mob render; if nothing draws: a badge in the spawn egg's colours.
-- Writes the resource pack `resourcepacks/MobMapIcons-Generated/` (FTB faces only for mobs without an icon),
-  `mobmapicons/report.csv` and previews in `mobmapicons/preview/{head,body,side,final}/`.
+     no head: a whole-mob view (from above if the mob is flat, like a butterfly); nothing drawn: a spawn-egg-colour badge;
+  3. writes the new icons into the resource pack folder `resourcepacks/MobMapIcons-Generated/`
+     (`assets/ftblibrary/textures/faces/<mod>/<mob>.png`, where FTB Library looks for mob faces);
+  4. if the pack is off, turns it on (this adds it to `resourcePacks` in `options.txt`) and reloads resources;
+     if it was on and new icons were made, reloads resources. Nothing new: no reload, no chat message.
+- First join on a new instance: about 10 s of rendering, then one resource reload (like F3+T). After that a join costs
+  a fraction of a second, until mods change.
+- `/mapicons generate` does the same by hand; `/mapicons regenerate` deletes the pack's icons and makes them all again.
+- A short report of the last run is in `mobmapicons/report.csv`.
 
 ## Dependencies and environment
 | Item | Version |
@@ -37,28 +43,22 @@ Build from scratch (Linux, Java 21):
 Keep a local copy of: the mod file, the source, the GeckoLib 4.9.3 jar, and the ATM10 8.6 server pack if you want to repeat the full-pack test.
 
 ## Usage
-**Option A: just the icons (no mod).** Use the ready-made pack `MobMapIcons-ATM10-8.6.zip` from the release.
-1. Copy it to your instance's `resourcepacks/` folder.
-2. In game: Options → Resource Packs → move "MobMapIcons-ATM10-8.6" to the right (Selected) → Done.
-3. Open the map with M. Undo: move the pack back to the left, or delete the zip.
-It matches ATM10 8.6 plus the extra mob mods it was made with (see Technical notes); new or changed mods are not covered.
+**Install on a clean instance**
+1. Close the game. Copy `cubicdreams_mob_map_icons-1.21.1-<version>.jar` into the instance's `mods/` folder. Every player who wants icons needs it; a server doesn't.
+2. Start the game and join a world. After a few seconds the chat says how many icons were made, and the game
+   reloads resources once (the loading bar). Then open the map with M.
+3. Nothing else to do. When mods are added or updated, the next join fills in the new mobs.
 
-**Option B: the generator mod (re-make icons after mods change).**
-1. Copy `cubicdreams_mob_map_icons-1.21.1-<version>.jar` to `mods/`. It is client-only; a server doesn't need it.
-2. In a world, type `/mapicons generate`. It makes icons for every mob that has none yet and prints how many.
-   `/mapicons generate true` also re-renders mobs that already have icons (only for the previews; their icons are not replaced).
-3. Options → Resource Packs → select "Mob Map Icons: generated icons" (the folder `MobMapIcons-Generated`). After a later
-   regenerate, press F3+T to reload it.
-4. Remove the mod again if you like: the pack keeps working without it.
-
-**What it changes in your instance:** `mods/cubicdreams_mob_map_icons-…jar` (you add it), `resourcepacks/MobMapIcons-Generated/` and
-`mobmapicons/` (report and previews; each run deletes and rewrites both), and the selected-pack list in `options.txt`
-when you turn the pack on. Nothing else, no network, no config file. **Undo:** turn the pack off, then delete the jar and
-both folders. No restart beyond the normal one for removing a mod.
+**What it changes in your instance:** `resourcepacks/MobMapIcons-Generated/` (icons it made), `mobmapicons/report.csv`
+(last run), and one entry `"file/MobMapIcons-Generated"` added to `resourcePacks` in `options.txt`. No network, no
+config file, nothing else. **Undo:** Options → Resource Packs → move "MobMapIcons-Generated" to the left; close the
+game; delete the jar from `mods/`, the folder `resourcepacks/MobMapIcons-Generated/` and the folder `mobmapicons/`.
+If you delete the folder without turning the pack off first, Minecraft just drops the missing pack from `options.txt`
+on the next start. Without the mod but with the folder, the icons keep working (they just stop updating).
 
 **Test runs (developers):** small set: mods in `run/mods/`, then
 `MMI_AUTORUN=true LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runClient`
-(creates/opens the world `iconworld`, runs `/mapicons generate true`, quits). Add `MMI_MAPCHECK=true` (and optionally
+(creates/opens the world `iconworld`, lets the automatic run happen, waits for the reload, quits). Add `MMI_MAPCHECK=true` (and optionally
 `MMI_CHECKMOBS=mod:mob,...`) to also summon mobs and screenshot the FTB Chunks map into `run/screenshots/`.
 Full pack: the dev client can't load ATM10 (mixins that target lambda names fail in the decompiled dev game), so use a
 real client with portablemc 5.0.6 (`python3 -m venv pmc && pmc/bin/pip install portablemc==5.0.6`), a game folder with
@@ -68,6 +68,13 @@ the server pack's `mods/ config/ kubejs/ defaultconfigs/` plus the extra mods an
 Contact sheet: `python3 -I tools/sheet.py <game dir>/mobmapicons out.png [missing|all]` (needs Pillow).
 
 ## Changelog
+- **0.3.0 (2026-12-10):** automatic, with no command and no F3+T: on every world join it now makes icons only for
+  mobs that have none, keeps earlier icons (no longer wipes the pack each run), turns its pack on if needed and reloads
+  only when something changed. Icons from our own pack no longer count as "already has an icon". Commands are now
+  `/mapicons generate` (fill gaps) and `/mapicons regenerate` (start over); `generate true` is gone. The ready-made
+  ATM10 8.6 pack is no longer shipped: the mod builds the right pack for whatever is installed. Previews are only
+  written in test runs. Tested on the full ATM10 8.6 client: first join 798 icons in 8.5 s, pack turned on, one reload;
+  second join 0 new in 0.2 s, no reload.
 - **0.2.0 (2026-12-10):** first release. Tested on the full ATM10 8.6 pack (798 new icons). The test autorun now goes through
   the real `/mapicons generate true` chat command; the mod logs its version at start. Ships with a ready-made ATM10 8.6 pack.
   Also in this version (from the 0.1.x work-in-progress builds): FTB Chunks map screenshot check in a dev-only source set;
@@ -78,7 +85,7 @@ Contact sheet: `python3 -I tools/sheet.py <game dir>/mobmapicons out.png [missin
   "neck" added as a head fallback after Naturalist's lion came out as a whole body. Not yet tested in a real FTB Chunks map screen.
 
 ## Technical notes
-- Release 0.2.0 was built and tested against: Minecraft 1.21.1, NeoForge 21.1.266, ATM10 8.6 server pack
+- Releases 0.2.0 and 0.3.0 were built and tested against: Minecraft 1.21.1, NeoForge 21.1.266, ATM10 8.6 server pack
   (`ServerFiles-8.6.zip`, SHA-256 394e4b38…c963c894, CurseForge file 9620727) plus extra mob mods: Born in Chaos 1.7.6,
   Critters and Companions 2.7.0, Naturalist 2.0.7, Doggy Talents Next 1.19.1, Illager Invasion 21.1.6 (+ Puzzles Lib 21.1.66),
   Ribbits 4.1.6, Golem Overhaul 1.1.1, Guard Villagers 2.4.12 (all from Modrinth). Not covered: Ghosts 1.4.0 (not on Modrinth),
