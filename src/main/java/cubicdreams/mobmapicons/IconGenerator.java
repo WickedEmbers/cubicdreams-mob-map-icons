@@ -16,6 +16,7 @@ import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.SpawnEggItem;
@@ -44,13 +45,15 @@ final class IconGenerator {
     private static boolean flat(NativeImage icon) {
         int[] b = IconImage.bounds(icon);
         if (b == null) return true;
-        int w = b[2] - b[0] - 1, h = b[3] - b[1] - 1; // minus the outline
+        int w = b[2] - b[0] + 1, h = b[3] - b[1] + 1;
         return Math.max(w, h) >= 3 * Math.max(1, Math.min(w, h));
     }
     private IconGenerator() {}
 
     static final String PACK_DIR = "MobMapIcons-Generated";
     static final String PACK_ID = "file/" + PACK_DIR;
+    /** Icon style. Bump when the look changes: packs made in another style are rebuilt on the next run. */
+    static final String STYLE = "2-colour-outline";
 
     /** made = icons written this run; message = one line for chat and log. */
     record Result(int made, Component message) {}
@@ -70,9 +73,14 @@ final class IconGenerator {
         int made = 0, heads = 0, bodies = 0, eggs = 0, failed = 0;
         TextureTarget target = new TextureTarget(N, N, true, Minecraft.ON_OSX);
         try {
+            // Icons made by an older version in a different style are all redone once.
+            Path styleFile = pack.resolve("mobmapicons-style.txt");
+            if (!rebuild && Files.isDirectory(pack)
+                    && !(Files.exists(styleFile) && Files.readString(styleFile).trim().equals(STYLE))) rebuild = true;
             if (rebuild) deleteTree(pack);
             if (previews) deleteTree(work.resolve("preview"));
             Files.createDirectories(faces);
+            Files.writeString(styleFile, STYLE + "\n", StandardCharsets.UTF_8);
             Files.writeString(pack.resolve("pack.mcmeta"),
                     "{\"pack\":{\"pack_format\":34,\"description\":\"Mob Map Icons: generated icons\"}}\n", StandardCharsets.UTF_8);
             ResourceManager rm = mc.getResourceManager();
@@ -113,8 +121,13 @@ final class IconGenerator {
                 else if (body != null) { icon = body; used = "body"; bodies++; }
                 else {
                     SpawnEggItem egg = SpawnEggItem.byId(type);
-                    if (egg != null) { icon = IconImage.eggBadge(egg.getColor(0), egg.getColor(1), ICON); used = "egg"; eggs++; }
+                    if (egg != null) { icon = IconImage.eggBadge(egg.getColor(0), egg.getColor(1), ICON - 2); used = "egg"; eggs++; }
                     else { icon = null; used = "failed"; failed++; }
+                }
+                if (icon != null) {
+                    NativeImage tiled = IconImage.outlined(icon, type.getCategory() == MobCategory.MONSTER);
+                    if (icon != head && icon != body) icon.close();
+                    icon = tiled;
                 }
                 String flat = id.getNamespace() + "__" + id.getPath().replace('/', '_');
                 if (previews) {
@@ -125,8 +138,8 @@ final class IconGenerator {
                 }
                 if (side != null) side.close();
                 if (icon != null && ftb.equals("none") && !Files.exists(file)) { save(icon, file); made++; }
-                if (head != null && head != icon) head.close();
-                if (body != null && body != icon) body.close();
+                if (head != null) head.close();
+                if (body != null) body.close();
                 if (icon != null) icon.close();
                 report.add(String.join(",", id.toString(), type.getCategory().getName(), ftb, headHow, used, note));
                 e.discard();
@@ -178,7 +191,7 @@ final class IconGenerator {
         NativeImage img2 = draw(mc, t, e, s * f, c - (bx - c) * f, c - (by - c) * f, bodyDeg, headDeg, pitch);
         int[] b2 = IconImage.bounds(img2);
         NativeImage use = b2 != null ? img2 : img;
-        NativeImage out = IconImage.outlined(IconImage.shrink(use, b2 != null ? b2 : b, ICON - 2));
+        NativeImage out = IconImage.shrink(use, b2 != null ? b2 : b, ICON - 2);
         img.close();
         img2.close();
         return out;

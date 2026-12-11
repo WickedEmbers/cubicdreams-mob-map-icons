@@ -13,7 +13,8 @@ No other mods' art is shipped.
   2. for each remaining mob, creates it in memory (never spawned), finds the head: vanilla-style models by
      `HeadedModel`, `AgeableListModel.headParts()`, or a part named `head` (else containing "head", else "neck");
      GeckoLib models by bone name, same rule; hides everything else, renders off screen (256x256, the way the inventory
-     draws the player), crops, re-renders to fill the canvas, shrinks to 14x14 and adds a 1-pixel dark outline (16x16);
+     draws the player), crops, re-renders to fill the canvas, shrinks to 14x14 and adds a 1-pixel outline (16x16):
+     **red for hostile mobs** (mob category MONSTER, the same rule FTB uses for its red dots), **white for all others**;
      no head: a whole-mob view (from above if the mob is flat, like a butterfly); nothing drawn: a spawn-egg-colour badge;
   3. writes the new icons into the resource pack folder `resourcepacks/MobMapIcons-Generated/`
      (`assets/ftblibrary/textures/faces/<mod>/<mob>.png`, where FTB Library looks for mob faces);
@@ -21,6 +22,10 @@ No other mods' art is shipped.
      if it was on and new icons were made, reloads resources. Nothing new: no reload, no chat message.
 - First join on a new instance: about 10 s of rendering, then one resource reload (like F3+T). After that a join costs
   a fraction of a second, until mods change.
+- FTB Chunks always draws a half-black box behind every mob icon; the see-through parts of these icons show it.
+  (A pale opaque tile hiding it was tried in a mockup; the see-through look was preferred.)
+- The pack folder holds `mobmapicons-style.txt`. When a newer version changes the look, it notices the old style and
+  remakes all icons once on the next join.
 - `/mapicons generate` does the same by hand; `/mapicons regenerate` deletes the pack's icons and makes them all again.
 - A short report of the last run is in `mobmapicons/report.csv`.
 
@@ -68,6 +73,13 @@ the server pack's `mods/ config/ kubejs/ defaultconfigs/` plus the extra mods an
 Contact sheet: `python3 -I tools/sheet.py <game dir>/mobmapicons out.png [missing|all]` (needs Pillow).
 
 ## Changelog
+- **0.4.0 (2026-12-11):** in a play-test icons were hard to tell apart on FTB's dark boxes and lacked the
+  red (hostile) vs white (other) cue of the old dots. The dark outline is now red for hostile mobs and white for others;
+  egg badges get the same outline. Packs from older versions are remade once automatically (style marker file).
+  Options shown in a mockup: coloured outline, see-through (chosen); pale tile with coloured frame (hides FTB's box; first
+  picked, then dropped for the outline); a mixin removing FTB's box was not offered (patches another mod, breaks on updates).
+  Tested: small set with a real FTB map screenshot; full ATM10 8.6 client: a 0.3.0 pack was remade (798 icons, one reload),
+  next join 0 new in 0.2 s, no reload.
 - **0.3.0 (2026-12-10):** automatic, with no command and no F3+T: on every world join it now makes icons only for
   mobs that have none, keeps earlier icons (no longer wipes the pack each run), turns its pack on if needed and reloads
   only when something changed. Icons from our own pack no longer count as "already has an icon". Commands are now

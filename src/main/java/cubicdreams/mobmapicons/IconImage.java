@@ -49,14 +49,14 @@ final class IconImage {
         return out;
     }
 
-    /** Puts a 1-pixel dark outline around the shape: content shrunk to size-2, outline in the ring. */
-    static NativeImage outlined(NativeImage inner) {
+    /** Puts a 1-pixel outline around the shape, red for hostile mobs and white for others. Output is 2 pixels larger. */
+    static NativeImage outlined(NativeImage inner, boolean hostile) {
         int s = inner.getWidth() + 2;
         NativeImage out = new NativeImage(s, s, true);
         for (int y = 0; y < s; y++) for (int x = 0; x < s; x++) out.setPixelRGBA(x, y, 0);
         for (int y = 0; y < inner.getHeight(); y++)
             for (int x = 0; x < inner.getWidth(); x++) out.setPixelRGBA(x + 1, y + 1, inner.getPixelRGBA(x, y));
-        int dark = 0xFF1E1A18;
+        int edgeColour = abgr(hostile ? HOSTILE_EDGE : OTHER_EDGE);
         boolean[] solid = new boolean[s * s];
         for (int y = 0; y < s; y++) for (int x = 0; x < s; x++) solid[y * s + x] = a(out.getPixelRGBA(x, y)) > 0;
         for (int y = 0; y < s; y++)
@@ -68,15 +68,15 @@ final class IconImage {
                         int nx = x + dx, ny = y + dy;
                         if (nx >= 0 && ny >= 0 && nx < s && ny < s && solid[ny * s + nx]) { edge = true; break; }
                     }
-                if (edge) out.setPixelRGBA(x, y, dark);
+                if (edge) out.setPixelRGBA(x, y, edgeColour);
             }
         return out;
     }
 
-    /** Last resort: a round badge in the spawn egg's two colours (RGB ints). */
+    /** Last resort: a round badge in the spawn egg's two colours (RGB ints); the outline is added later. */
     static NativeImage eggBadge(int base, int spots, int size) {
         NativeImage out = new NativeImage(size, size, true);
-        double c = (size - 1) / 2.0, r = size / 2.0 - 1;
+        double c = (size - 1) / 2.0, r = size / 2.0 - 0.5;
         for (int y = 0; y < size; y++)
             for (int x = 0; x < size; x++) {
                 double d = Math.hypot(x - c, y - c);
@@ -84,11 +84,14 @@ final class IconImage {
                 if (d <= r) {
                     boolean spot = ((x / 3) + (y / 3)) % 3 == 0 && d < r - 1.5;
                     px = abgr(spot ? spots : base);
-                } else if (d <= r + 1) px = 0xFF1E1A18;
+                }
                 out.setPixelRGBA(x, y, px);
             }
         return out;
     }
+
+    /** Outline colours (RGB): red for hostile mobs (FTB's own rule: mob category MONSTER), white for all others. */
+    static final int HOSTILE_EDGE = 0xDC2828, OTHER_EDGE = 0xF5F5F5;
 
     private static int abgr(int rgb) {
         return 0xFF000000 | ((rgb & 0xFF) << 16) | (rgb & 0xFF00) | ((rgb >> 16) & 0xFF);
