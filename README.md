@@ -13,8 +13,7 @@ No other mods' art is shipped.
   2. for each remaining mob, creates it in memory (never spawned), finds the head: vanilla-style models by
      `HeadedModel`, `AgeableListModel.headParts()`, or a part named `head` (else containing "head", else "neck");
      GeckoLib models by bone name, same rule; hides everything else, renders off screen (256x256, the way the inventory
-     draws the player), crops, re-renders to fill the canvas, shrinks to 14x14 and adds a 1-pixel outline (16x16):
-     **red for hostile mobs** (mob category MONSTER, the same rule FTB uses for its red dots), **white for all others**;
+     draws the player), crops, re-renders to fill the canvas, shrinks to 16x16, see-through, no outline;
      no head: a whole-mob view (from above if the mob is flat, like a butterfly); nothing drawn: a spawn-egg-colour badge;
   3. writes the new icons into the resource pack folder `resourcepacks/MobMapIcons-Generated/`
      (`assets/ftblibrary/textures/faces/<mod>/<mob>.png`, where FTB Library looks for mob faces);
@@ -73,6 +72,10 @@ the server pack's `mods/ config/ kubejs/ defaultconfigs/` plus the extra mods an
 Contact sheet: `python3 -I tools/sheet.py <game dir>/mobmapicons out.png [missing|all]` (needs Pillow).
 
 ## Changelog
+- **0.5.0 (2026-12-12):** no outline. In a play-test the red/white outlines looked out of place (a red/white
+  square was considered, then rejected): icons are now the plain mob picture, 16x16, see-through. Older packs are remade
+  once on the next join (style "3-no-outline"). Tested: small set in the dev client, old 0.4.0 pack remade (149 icons),
+  FTB map screenshot. Full-pack run skipped (same code path as 0.4.0, only the outline step removed).
 - **0.4.0 (2026-12-11):** in a play-test icons were hard to tell apart on FTB's dark boxes and lacked the
   red (hostile) vs white (other) cue of the old dots. The dark outline is now red for hostile mobs and white for others;
   egg badges get the same outline. Packs from older versions are remade once automatically (style marker file).
