@@ -93,6 +93,23 @@ final class IconImage {
     /** Outline colours (RGB): red for hostile mobs (FTB's own rule: mob category MONSTER), white for all others. */
     static final int HOSTILE_EDGE = 0xDC2828, OTHER_EDGE = 0xF5F5F5;
 
+    /** A see-through size x size square with a 1-pixel frame (red for hostile, white for others) and the icon centred inside. */
+    static NativeImage ring(NativeImage icon, int size, boolean hostile) {
+        int edge = abgr(hostile ? HOSTILE_EDGE : OTHER_EDGE);
+        NativeImage out = new NativeImage(size, size, true);
+        for (int i = 0; i < size; i++) {
+            out.setPixelRGBA(i, 0, edge); out.setPixelRGBA(i, size - 1, edge);
+            out.setPixelRGBA(0, i, edge); out.setPixelRGBA(size - 1, i, edge);
+        }
+        int off = (size - icon.getWidth()) / 2;
+        for (int y = 0; y < icon.getHeight(); y++)
+            for (int x = 0; x < icon.getWidth(); x++) {
+                int c = icon.getPixelRGBA(x, y);
+                if (a(c) > 0) out.setPixelRGBA(x + off, y + off, c);
+            }
+        return out;
+    }
+
     private static int abgr(int rgb) {
         return 0xFF000000 | ((rgb & 0xFF) << 16) | (rgb & 0xFF00) | ((rgb >> 16) & 0xFF);
     }

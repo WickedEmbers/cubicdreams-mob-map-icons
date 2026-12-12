@@ -13,7 +13,8 @@ No other mods' art is shipped.
   2. for each remaining mob, creates it in memory (never spawned), finds the head: vanilla-style models by
      `HeadedModel`, `AgeableListModel.headParts()`, or a part named `head` (else containing "head", else "neck");
      GeckoLib models by bone name, same rule; hides everything else, renders off screen (256x256, the way the inventory
-     draws the player), crops, re-renders to fill the canvas, shrinks to 16x16, see-through, no outline;
+     draws the player), crops, re-renders to fill the canvas, shrinks to 14x14 inside a 1-pixel square frame (16x16), see-through:
+     **red frame for hostile mobs** (mob category MONSTER, FTB's own rule for red dots), **white for all others**;
      no head: a whole-mob view (from above if the mob is flat, like a butterfly); nothing drawn: a spawn-egg-colour badge;
   3. writes the new icons into the resource pack folder `resourcepacks/MobMapIcons-Generated/`
      (`assets/ftblibrary/textures/faces/<mod>/<mob>.png`, where FTB Library looks for mob faces);
@@ -72,6 +73,12 @@ the server pack's `mods/ config/ kubejs/ defaultconfigs/` plus the extra mods an
 Contact sheet: `python3 -I tools/sheet.py <game dir>/mobmapicons out.png [missing|all]` (needs Pillow).
 
 ## Changelog
+- **0.6.0 (2026-12-12):** square ring, picked from three previews on the desert map (dark box + red/white ring; plain
+  icon as in 0.5.0; face zoomed to fill the square like vanilla, which cut off odd-shaped mobs and lost the hostile cue).
+  FTB's dark box stays, and a 1-pixel red (hostile) or white (other) square frame sits at its edge
+  around a 14x14 see-through picture. Older packs are remade once on the next join (style "4-ring"). Tested: small set
+  in the dev client, 0.5.0 pack remade (149 icons), FTB map screenshot matches the preview. Full-pack run skipped (only
+  the final drawing step changed).
 - **0.5.0 (2026-12-12):** no outline. In a play-test the red/white outlines looked out of place (a red/white
   square was considered, then rejected): icons are now the plain mob picture, 16x16, see-through. Older packs are remade
   once on the next join (style "3-no-outline"). Tested: small set in the dev client, old 0.4.0 pack remade (149 icons),

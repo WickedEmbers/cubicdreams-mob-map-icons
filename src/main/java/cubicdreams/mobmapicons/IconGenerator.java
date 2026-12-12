@@ -16,6 +16,7 @@ import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.SpawnEggItem;
@@ -33,7 +34,7 @@ import java.util.stream.Stream;
 
 /**
  * Renders each mob off screen (head only when a head is found, else the whole mob, else a spawn egg badge),
- * crops and shrinks it to a 16x16 icon (no outline, see-through), and writes a resource pack for FTB Chunks plus a report.
+ * crops and shrinks it to 14x14 inside a 1-pixel red (hostile) or white square frame, and writes a resource pack for FTB Chunks plus a report.
  */
 final class IconGenerator {
     private static final int N = 256;        // off-screen canvas size
@@ -52,7 +53,7 @@ final class IconGenerator {
     static final String PACK_DIR = "MobMapIcons-Generated";
     static final String PACK_ID = "file/" + PACK_DIR;
     /** Icon style. Bump when the look changes: packs made in another style are rebuilt on the next run. */
-    static final String STYLE = "3-no-outline";
+    static final String STYLE = "4-ring";
 
     /** made = icons written this run; message = one line for chat and log. */
     record Result(int made, Component message) {}
@@ -120,8 +121,13 @@ final class IconGenerator {
                 else if (body != null) { icon = body; used = "body"; bodies++; }
                 else {
                     SpawnEggItem egg = SpawnEggItem.byId(type);
-                    if (egg != null) { icon = IconImage.eggBadge(egg.getColor(0), egg.getColor(1), ICON); used = "egg"; eggs++; }
+                    if (egg != null) { icon = IconImage.eggBadge(egg.getColor(0), egg.getColor(1), ICON - 2); used = "egg"; eggs++; }
                     else { icon = null; used = "failed"; failed++; }
+                }
+                if (icon != null) {   // 14x14 picture inside a 1-pixel red (hostile) or white frame
+                    NativeImage ringed = IconImage.ring(icon, ICON, type.getCategory() == MobCategory.MONSTER);
+                    if (icon != head && icon != body) icon.close();
+                    icon = ringed;
                 }
                 String flat = id.getNamespace() + "__" + id.getPath().replace('/', '_');
                 if (previews) {
@@ -132,8 +138,8 @@ final class IconGenerator {
                 }
                 if (side != null) side.close();
                 if (icon != null && ftb.equals("none") && !Files.exists(file)) { save(icon, file); made++; }
-                if (head != null && head != icon) head.close();
-                if (body != null && body != icon) body.close();
+                if (head != null) head.close();
+                if (body != null) body.close();
                 if (icon != null) icon.close();
                 report.add(String.join(",", id.toString(), type.getCategory().getName(), ftb, headHow, used, note));
                 e.discard();
@@ -185,7 +191,7 @@ final class IconGenerator {
         NativeImage img2 = draw(mc, t, e, s * f, c - (bx - c) * f, c - (by - c) * f, bodyDeg, headDeg, pitch);
         int[] b2 = IconImage.bounds(img2);
         NativeImage use = b2 != null ? img2 : img;
-        NativeImage out = IconImage.shrink(use, b2 != null ? b2 : b, ICON);
+        NativeImage out = IconImage.shrink(use, b2 != null ? b2 : b, ICON - 2);
         img.close();
         img2.close();
         return out;
