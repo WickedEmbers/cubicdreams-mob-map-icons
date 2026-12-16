@@ -28,6 +28,7 @@ neoForge {
             sourceSet = sourceSets.dev
             systemProperty 'cubicdreams_mob_map_icons.mapcheck', System.getenv('MMI_MAPCHECK') ?: 'false'
             systemProperty 'cubicdreams_mob_map_icons.checkmobs', System.getenv('MMI_CHECKMOBS') ?: ''
+            systemProperty 'cubicdreams_mob_map_icons.checkzoom', System.getenv('MMI_CHECKZOOM') ?: '3'
             // Test runs: generate icons for every mob, write a report and quit (see README, How it was tested).
             systemProperty 'cubicdreams_mob_map_icons.autorun', System.getenv('MMI_AUTORUN') ?: 'false'
             systemProperty 'cubicdreams_mob_map_icons.toppitch', System.getenv('MMI_TOPPITCH') ?: '-70'
@@ -42,6 +43,7 @@ neoForge {
             systemProperty 'cubicdreams_mob_map_icons.toppitch', System.getenv('MMI_TOPPITCH') ?: '-70'
             systemProperty 'cubicdreams_mob_map_icons.mapcheck', System.getenv('MMI_MAPCHECK') ?: 'false'
             systemProperty 'cubicdreams_mob_map_icons.checkmobs', System.getenv('MMI_CHECKMOBS') ?: ''
+            systemProperty 'cubicdreams_mob_map_icons.checkzoom', System.getenv('MMI_CHECKZOOM') ?: '3'
             jvmArguments.addAll '-Xmx8G'
             programArguments.addAll '--width', '1280', '--height', '720'
         }

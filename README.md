@@ -22,6 +22,12 @@ No other mods' art is shipped.
      if it was on and new icons were made, reloads resources. Nothing new: no reload, no chat message.
 - First join on a new instance: about 10 s of rendering, then one resource reload (like F3+T). After that a join costs
   a fraction of a second, until mods change.
+- Mobs that already have an FTB Chunks icon (FTB's own vanilla faces, mods like CubicDreams - Fairy Companion, other packs) get the
+  same ring, written into our pack (which sits above them):
+  - picture icons (`.png`): scaled up by a whole number to about 14 pixels (sharp pixel art) and framed;
+  - live icons (`.json`, cut from the mob's own skin as it is drawn, so sheep colours, cat and villager variants keep
+    working): the json is kept and FTB's layer feature (`children`) adds a ring texture just outside the face;
+  - a json with no face cut-out but a picture gets that picture framed; `.invisible` markers are left alone.
 - FTB Chunks always draws a half-black box behind every mob icon; the see-through parts of these icons show it.
   (A pale opaque tile hiding it was tried in a mockup; the see-through look was preferred.)
 - The pack folder holds `mobmapicons-style.txt`. When a newer version changes the look, it notices the old style and
@@ -73,6 +79,14 @@ the server pack's `mods/ config/ kubejs/ defaultconfigs/` plus the extra mods an
 Contact sheet: `python3 -I tools/sheet.py <game dir>/mobmapicons out.png [missing|all]` (needs Pillow).
 
 ## Changelog
+- **0.7.0 (2026-12-16):** rings on every icon, so vanilla mobs (sheep, creeper) and CubicDreams - Fairy Companion match.
+  Existing picture icons are framed; live json icons keep working and get a ring layer (checked in FTB Library
+  2101.1.39's code: layers may use their own texture and are drawn in face pixels with a whole-pixel offset, so the
+  ring texture is made 2-4 times finer to keep the ring as thin as ours). Baking live icons into fixed pictures was
+  the fallback (would lose variants); not needed so far. Style "5-ring-all", so older packs are remade once.
+  Tested: small set with CubicDreams - Fairy Companion 1.0.0 (FTB map screenshot: creeper/spider/enderman red, pig/villager/cat/
+  chicken white); full ATM10 8.6 client + CubicDreams - Fairy Companion: first join 798 drawn + 160 existing framed, one reload, no
+  icon load errors; next join nothing new, no reload.
 - **0.6.0 (2026-12-12):** square ring, picked from three previews on the desert map (dark box + red/white ring; plain
   icon as in 0.5.0; face zoomed to fill the square like vanilla, which cut off odd-shaped mobs and lost the hostile cue).
   FTB's dark box stays, and a 1-pixel red (hostile) or white (other) square frame sits at its edge

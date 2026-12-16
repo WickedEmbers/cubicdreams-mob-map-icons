@@ -53,12 +53,12 @@ public final class MapCheck {
                 run(server, "time set noon");
                 run(server, "gamerule doMobSpawning false");
                 int n = chosen.size();
-                for (int i = 0; i < n; i++) {
-                    double a = 2 * Math.PI * i / n, r = 7 + (i % 2) * 4;
+                int cols = (int) Math.ceil(Math.sqrt(n)), gap = Integer.getInteger("cubicdreams_mob_map_icons.checkgap", 4);
+                for (int i = 0; i < n; i++) {   // grid around the player, gap blocks apart
+                    double dx = (i % cols - (cols - 1) / 2.0) * gap, dz = (i / cols - (cols - 1) / 2.0) * gap + 3 * gap;
                     run(server, String.format("execute as @p at @s run summon %s ~%.1f ~ ~%.1f {NoAI:1b,PersistenceRequired:1b,Silent:1b}",
-                            chosen.get(i), r * Math.cos(a), r * Math.sin(a)));
+                            chosen.get(i), dx, dz));
                 }
-                run(server, "execute as @p at @s run summon minecraft:zombie ~0 ~ ~3 {NoAI:1b,PersistenceRequired:1b,Silent:1b}");
                 stage = 2; tick = 0;
             } else if (stage == 2 && tick == 100) {
                 mc.gui.getChat().clearMessages(false);

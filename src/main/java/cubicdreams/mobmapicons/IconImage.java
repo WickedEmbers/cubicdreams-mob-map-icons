@@ -110,6 +110,8 @@ final class IconImage {
         return out;
     }
 
+    static int abgrOf(int rgb) { return abgr(rgb); }
+
     private static int abgr(int rgb) {
         return 0xFF000000 | ((rgb & 0xFF) << 16) | (rgb & 0xFF00) | ((rgb >> 16) & 0xFF);
     }

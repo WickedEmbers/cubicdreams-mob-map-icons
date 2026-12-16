@@ -53,7 +53,7 @@ final class IconGenerator {
     static final String PACK_DIR = "MobMapIcons-Generated";
     static final String PACK_ID = "file/" + PACK_DIR;
     /** Icon style. Bump when the look changes: packs made in another style are rebuilt on the next run. */
-    static final String STYLE = "4-ring";
+    static final String STYLE = "5-ring-all";
 
     /** made = icons written this run; message = one line for chat and log. */
     record Result(int made, Component message) {}
@@ -70,7 +70,7 @@ final class IconGenerator {
         Path faces = pack.resolve("assets/ftblibrary/textures/faces");
         List<String> report = new ArrayList<>();
         report.add("entity,category,ftb_icon_before,head,icon,note");
-        int made = 0, heads = 0, bodies = 0, eggs = 0, failed = 0;
+        int made = 0, heads = 0, bodies = 0, eggs = 0, failed = 0, framedExisting = 0;
         TextureTarget target = new TextureTarget(N, N, true, Minecraft.ON_OSX);
         try {
             // Icons made by an older version in a different style are all redone once.
@@ -88,7 +88,23 @@ final class IconGenerator {
                 ResourceLocation id = BuiltInRegistries.ENTITY_TYPE.getKey(type);
                 String ftb = ftbIcon(rm, id);
                 Path file = faces.resolve(id.getNamespace() + "/" + id.getPath() + ".png");
-                if (!ftb.equals("none") && !previews) continue;     // has an icon from FTB or another pack
+                if (!ftb.equals("none")) {                          // has an icon from FTB, a mod or another pack: frame it
+                    Path ours = faces.resolve(id.getNamespace() + "/" + id.getPath() + "." + ftb);
+                    if (!ftb.equals("invisible") && !Files.exists(ours)) {
+                        Entity ent = null;
+                        try {
+                            if (ftb.equals("json")) ent = type.create(mc.level);
+                            if (IconWrapper.wrap(mc, rm, id, ftb, type.getCategory() == MobCategory.MONSTER, pack.resolve("assets"), ent)) {
+                                made++; framedExisting++;
+                            }
+                        } catch (Throwable t) {
+                            MobMapIcons.LOG.warn("Could not frame the existing icon of {}", id, t);
+                        } finally {
+                            if (ent != null) ent.discard();
+                        }
+                    }
+                    if (!previews) continue;
+                }
                 if (Files.exists(file) && !previews) continue;      // we made it in an earlier run
                 Entity e;
                 try { e = type.create(mc.level); } catch (Throwable t) { e = null; }
@@ -153,8 +169,8 @@ final class IconGenerator {
             target.destroyBuffers();
             mc.getMainRenderTarget().bindWrite(true);
         }
-        String msg = String.format("Mob Map Icons: %d new map icons (looked at %d mobs: %d heads, %d whole mobs, %d egg badges, %d not drawable) in %.1f s",
-                made, heads + bodies + eggs + failed, heads, bodies, eggs, failed, (System.currentTimeMillis() - start) / 1000.0);
+        String msg = String.format("Mob Map Icons: %d new map icons (%d existing icons framed; drew %d mobs: %d heads, %d whole mobs, %d egg badges, %d not drawable) in %.1f s",
+                made, framedExisting, heads + bodies + eggs + failed, heads, bodies, eggs, failed, (System.currentTimeMillis() - start) / 1000.0);
         MobMapIcons.LOG.info(msg);
         return new Result(made, Component.literal(msg));
     }
