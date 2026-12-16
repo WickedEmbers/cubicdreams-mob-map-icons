@@ -22,7 +22,7 @@ import java.util.Optional;
  * <ul>
  * <li>Picture icons (.png): the picture is scaled up by a whole number, so the pixel art stays sharp, and framed.</li>
  * <li>Live icons (.json, cut from the mob's own skin as it is drawn, so variants such as sheep colours keep working):
- *     the json is kept and a ring layer ("children" entry with its own texture) is added just outside the face.
+ *     the json is kept and a ring layer ("children" entry with its own texture) is added on the face's outer edge.
  *     A json without a face cut-out but with a picture gets that picture framed instead.</li>
  * </ul>
  */
@@ -63,17 +63,19 @@ final class IconWrapper {
                 }
             }
             // FTB draws layers in face pixels, with a whole-pixel offset. The ring texture is k times finer so the
-            // ring can be as thin as on our own icons (1/16 of the icon) right outside the face.
+            // ring can be as thin as on our own icons (1/16 of the icon).
             int k = def == null ? 1 : Math.max(1, Math.max(ceilDiv(16, w), ceilDiv(16, h)));
             int tx = def == null ? 1 : Math.max(1, Math.round(k * w / 16f));
             int ty = def == null ? 1 : Math.max(1, Math.round(k * h / 16f));
             int texW = def == null ? w + 2 : def[0] * k, texH = def == null ? h + 2 : def[1] * k;
             int edge = IconImage.abgrOf(hostile ? IconImage.HOSTILE_EDGE : IconImage.OTHER_EDGE);
             try (NativeImage ring = new NativeImage(texW, texH, true)) {
-                int x0 = k - tx, y0 = k - ty, x1 = k + w * k + tx - 1, y1 = k + h * k + ty - 1;
+                // The ring lies on the face's outer edge (inside it), like on our own icons, so FTB's dark rim
+                // still shows around it. (Just outside the face it covered that rim: fixed in 0.7.1.)
+                int x0 = k, y0 = k, x1 = k + w * k - 1, y1 = k + h * k - 1;
                 for (int y = y0; y <= y1; y++)
                     for (int x = x0; x <= x1; x++)
-                        if (x < k || x >= k + w * k || y < k || y >= k + h * k) ring.setPixelRGBA(x, y, edge);
+                        if (x < x0 + tx || x > x1 - tx || y < y0 + ty || y > y1 - ty) ring.setPixelRGBA(x, y, edge);
                 save(ring, packAssets.resolve("cubicdreams_mob_map_icons/textures/ring/" + rel + ".png"));
             }
             JsonObject child = new JsonObject();

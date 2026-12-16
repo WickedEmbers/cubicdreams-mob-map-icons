@@ -53,7 +53,7 @@ final class IconGenerator {
     static final String PACK_DIR = "MobMapIcons-Generated";
     static final String PACK_ID = "file/" + PACK_DIR;
     /** Icon style. Bump when the look changes: packs made in another style are rebuilt on the next run. */
-    static final String STYLE = "5-ring-all";
+    static final String STYLE = "6-ring-all-inside";
 
     /** made = icons written this run; message = one line for chat and log. */
     record Result(int made, Component message) {}
