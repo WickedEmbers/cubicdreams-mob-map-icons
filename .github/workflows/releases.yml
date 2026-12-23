@@ -1,0 +1,32 @@
+# Makes one release per version from the files on the "release-files" branch.
+# Starts only by hand: Actions, "Make releases", "Run workflow".
+# Safe to run again: finished versions are skipped, and nothing is deleted or replaced.
+name: Make releases
+on:
+  workflow_dispatch:
+    inputs:
+      last:
+        description: "Last version to make, such as 0.1.0. Leave empty for all."
+        required: false
+        default: ""
+permissions:
+  contents: write
+concurrency: releases
+jobs:
+  releases:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Make releases
+        env:
+          TOKEN: ${{ github.token }}
+          LAST: ${{ inputs.last }}
+        run: |
+          set -eu
+          git clone -q --depth 1 --branch release-files "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}" files
+          printf '%s' "$TOKEN" > "$RUNNER_TEMP/key"
+          if [ -n "$LAST" ]; then
+            python3 -I files/publish-releases.py "$GITHUB_REPOSITORY" "$RUNNER_TEMP/key" "v${LAST#v}"
+          else
+            python3 -I files/publish-releases.py "$GITHUB_REPOSITORY" "$RUNNER_TEMP/key"
+          fi
