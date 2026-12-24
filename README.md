@@ -2,14 +2,16 @@
 
 *A small dream from the CubicDreams collection, by WickedEmbers. Made with AI tools, for fun, and free for the community.*
 
-Gives every mob its own picture on the FTB Chunks map, instead of a red or white dot. For Minecraft 1.21.1 (NeoForge).
+Gives every mob its own picture on the map, instead of a red or white dot. Works with FTB Chunks and JourneyMap. For Minecraft 1.21.1 (NeoForge).
 
 ## What it does
 
 - When you join a world, the mod looks for mobs that have no map icon yet and draws one from the mob's own head. That works for mobs from other mods too.
-- **Red frame:** hostile. **White frame:** everything else.
-- **The first time you join a world**, the icons are made in the background while you play, and they all appear on the map together when they're done. A message in the chat tells you. After that it only works when new mobs appear, for example after you add a mod.
-- `/mapicons generate` fills in missing icons by hand, and `/mapicons regenerate` makes them all again.
+- **Red frame:** hostile. **White frame:** everything else. (On JourneyMap, the marker itself has the colour.)
+- **On JourneyMap**, mobs without a ready-made icon get one in JourneyMap's own style. JourneyMap already has good icons for Minecraft's own mobs, so those stay, unless you choose otherwise in the settings.
+- **The first time you join a world**, the icons are made in the background while you play, and they all appear on the map together when they're done. A message in the chat tells you. After that it only works when new mobs appear, for example after you add a mod, or when a mod or resource pack changes how they look.
+- `/mapicons` tells you what's going on, `/mapicons generate` fills in missing icons by hand, and `/mapicons regenerate` makes them all again.
+- Frames, colours and more can be changed under Mods, Mob Map Icons, Config.
 
 The icons are made on your own computer, from the mods you have. They're saved as a resource pack called "MobMapIcons-Generated". Please don't share that pack, because the pictures in it come from other people's mods.
 
@@ -17,7 +19,7 @@ The details are in the [guide](GUIDE.md).
 
 ## Install
 
-1. You need Minecraft 1.21.1 with NeoForge 21.1.266 or a newer 21.1 version and [FTB Chunks](https://www.curseforge.com/minecraft/mc-mods/ftb-chunks-forge).
+1. You need Minecraft 1.21.1 with NeoForge 21.1.266 or a newer 21.1 version and at least one of these maps: [FTB Chunks](https://www.curseforge.com/minecraft/mc-mods/ftb-chunks-forge) or [JourneyMap](https://www.curseforge.com/minecraft/mc-mods/journeymap).
 2. Download the newest file from [Releases](https://github.com/WickedEmbers/cubicdreams-mob-map-icons/releases/latest) and put it in your `mods` folder.
 3. Only players who want the icons need it. A server doesn't.
 

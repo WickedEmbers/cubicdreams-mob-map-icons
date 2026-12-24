@@ -8,7 +8,7 @@ version="${mod_version}"
 displayName="${mod_name}"
 authors="WickedEmbers"
 credits="Part of CubicDreams, a collection of Minecraft mods by WickedEmbers"
-description='''Makes map icons for every mob that has none, for the FTB Chunks map.'''
+description='''Makes map icons for every mob that has none, for the maps of FTB Chunks and JourneyMap.'''
 
 [[dependencies.${mod_id}]]
 modId="neoforge"

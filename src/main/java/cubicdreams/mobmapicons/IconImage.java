@@ -49,31 +49,7 @@ final class IconImage {
         return out;
     }
 
-    /** Puts a 1-pixel outline around the shape, red for hostile mobs and white for others. Output is 2 pixels larger. */
-    static NativeImage outlined(NativeImage inner, boolean hostile) {
-        int s = inner.getWidth() + 2;
-        NativeImage out = new NativeImage(s, s, true);
-        for (int y = 0; y < s; y++) for (int x = 0; x < s; x++) out.setPixelRGBA(x, y, 0);
-        for (int y = 0; y < inner.getHeight(); y++)
-            for (int x = 0; x < inner.getWidth(); x++) out.setPixelRGBA(x + 1, y + 1, inner.getPixelRGBA(x, y));
-        int edgeColour = abgr(hostile ? HOSTILE_EDGE : OTHER_EDGE);
-        boolean[] solid = new boolean[s * s];
-        for (int y = 0; y < s; y++) for (int x = 0; x < s; x++) solid[y * s + x] = a(out.getPixelRGBA(x, y)) > 0;
-        for (int y = 0; y < s; y++)
-            for (int x = 0; x < s; x++) {
-                if (solid[y * s + x]) continue;
-                boolean edge = false;
-                for (int dy = -1; dy <= 1 && !edge; dy++)
-                    for (int dx = -1; dx <= 1; dx++) {
-                        int nx = x + dx, ny = y + dy;
-                        if (nx >= 0 && ny >= 0 && nx < s && ny < s && solid[ny * s + nx]) { edge = true; break; }
-                    }
-                if (edge) out.setPixelRGBA(x, y, edgeColour);
-            }
-        return out;
-    }
-
-    /** Last resort: a round badge in the spawn egg's two colours (RGB ints); the outline is added later. */
+    /** Last resort: a round badge in the spawn egg's two colours (RGB ints); the frame is added later. */
     static NativeImage eggBadge(int base, int spots, int size) {
         NativeImage out = new NativeImage(size, size, true);
         double c = (size - 1) / 2.0, r = size / 2.0 - 0.5;
@@ -90,12 +66,9 @@ final class IconImage {
         return out;
     }
 
-    /** Outline colours (RGB): red for hostile mobs (FTB's own rule: mob category MONSTER), white for all others. */
-    static final int HOSTILE_EDGE = 0xDC2828, OTHER_EDGE = 0xF5F5F5;
-
-    /** A see-through size x size square with a 1-pixel frame (red for hostile, white for others) and the icon centred inside. */
-    static NativeImage ring(NativeImage icon, int size, boolean hostile) {
-        int edge = abgr(hostile ? HOSTILE_EDGE : OTHER_EDGE);
+    /** A see-through size x size square with a 1-pixel frame in the given colour (RGB) and the icon centred inside. */
+    static NativeImage ring(NativeImage icon, int size, int rgb) {
+        int edge = abgr(rgb);
         NativeImage out = new NativeImage(size, size, true);
         for (int i = 0; i < size; i++) {
             out.setPixelRGBA(i, 0, edge); out.setPixelRGBA(i, size - 1, edge);
@@ -106,6 +79,22 @@ final class IconImage {
             for (int x = 0; x < icon.getWidth(); x++) {
                 int c = icon.getPixelRGBA(x, y);
                 if (a(c) > 0) out.setPixelRGBA(x + off, y + off, c);
+            }
+        return out;
+    }
+
+    /** The icon with a 1-pixel black line around its shape, 2 pixels larger each way. */
+    static NativeImage outline(NativeImage icon) {
+        int w = icon.getWidth() + 2, h = icon.getHeight() + 2;
+        NativeImage out = new NativeImage(w, h, true);
+        for (int y = 0; y < icon.getHeight(); y++)
+            for (int x = 0; x < icon.getWidth(); x++)
+                if (a(icon.getPixelRGBA(x, y)) > 0)
+                    for (int i = 0; i < 9; i++) out.setPixelRGBA(x + i % 3, y + i / 3, 0xFF000000);
+        for (int y = 0; y < icon.getHeight(); y++)
+            for (int x = 0; x < icon.getWidth(); x++) {
+                int c = icon.getPixelRGBA(x, y);
+                if (a(c) > 0) out.setPixelRGBA(x + 1, y + 1, c);
             }
         return out;
     }

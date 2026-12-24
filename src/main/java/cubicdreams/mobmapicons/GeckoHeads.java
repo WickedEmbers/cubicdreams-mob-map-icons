@@ -8,6 +8,8 @@ import software.bernie.geckolib.cache.object.BakedGeoModel;
 import software.bernie.geckolib.cache.object.GeoBone;
 import software.bernie.geckolib.model.GeoModel;
 import software.bernie.geckolib.renderer.GeoEntityRenderer;
+import software.bernie.geckolib.renderer.GeoRenderer;
+import software.bernie.geckolib.renderer.GeoReplacedEntityRenderer;
 
 import java.util.*;
 
@@ -18,7 +20,11 @@ final class GeckoHeads {
     /** null = not a GeckoLib renderer (let the vanilla path try). */
     @SuppressWarnings({"unchecked", "rawtypes"})
     static HeadIsolator.Isolation isolate(EntityRenderer<?> renderer, Entity entity) {
-        if (!(renderer instanceof GeoEntityRenderer gr) || !(entity instanceof GeoAnimatable anim)) return null;
+        GeoRenderer gr;
+        GeoAnimatable anim;
+        if (renderer instanceof GeoEntityRenderer g && entity instanceof GeoAnimatable a) { gr = g; anim = a; }
+        else if (renderer instanceof GeoReplacedEntityRenderer g) { gr = g; anim = g.getAnimatable(); }  // another mod's model for this mob
+        else return null;
         BakedGeoModel baked;
         try {
             GeoModel model = gr.getGeoModel();

@@ -3,7 +3,6 @@ package cubicdreams.mobmapicons;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.commands.Commands;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
@@ -14,17 +13,23 @@ import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
+import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
+import net.neoforged.neoforge.client.gui.ConfigurationScreen;
+import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.common.NeoForge;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Client-only. On every world join it makes FTB Chunks map icons for mobs that have none, and shows them without a
- * resource reload where possible. /mapicons generate does the same by hand; /mapicons regenerate starts over.
+ * Client-only. On every world join it makes map icons for mobs that have none, for FTB Chunks and JourneyMap, and shows
+ * them without a resource reload where possible. /mapicons generate does the same by hand; /mapicons regenerate starts over.
  */
 @Mod(value = MobMapIcons.MODID, dist = Dist.CLIENT)
 public final class MobMapIcons {
@@ -33,11 +38,18 @@ public final class MobMapIcons {
     private static final boolean AUTORUN = Boolean.getBoolean("cubicdreams_mob_map_icons.autorun");
     private static boolean autoWorldRequested;
     private static int joinTicks;
+    private static volatile boolean settingsChanged; // saved in the settings screen or in the file
     private static Boolean pending; // set by the command, run on the next client tick (outside command handling)
 
     public MobMapIcons(IEventBus modBus, net.neoforged.fml.ModContainer container) {
         LOG.info("Mob Map Icons {}", container.getModInfo().getVersion());
+        container.registerConfig(ModConfig.Type.STARTUP, Config.SPEC, MODID + ".toml");
+        container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
         modBus.addListener(AutoIcons::prepare);
+        modBus.addListener((ModConfigEvent.Reloading e) -> settingsChanged = true);
+        if (Maps.JOURNEYMAP) modBus.addListener((RegisterClientReloadListenersEvent e) ->
+                e.registerReloadListener((ResourceManagerReloadListener) rm -> JourneyMapIcons.clear()));
+        if (!Maps.ANY) LOG.warn("Neither FTB Chunks nor JourneyMap is installed, so there is no map to make icons for");
         NeoForge.EVENT_BUS.addListener(MobMapIcons::commands);
         NeoForge.EVENT_BUS.addListener(MobMapIcons::tick);
         NeoForge.EVENT_BUS.addListener(MobMapIcons::loggedOut);
@@ -50,6 +62,7 @@ public final class MobMapIcons {
 
     private static void commands(RegisterClientCommandsEvent e) {
         e.getDispatcher().register(Commands.literal("mapicons")
+                .executes(c -> { AutoIcons.status(Minecraft.getInstance()); return 1; })
                 .then(Commands.literal("generate").executes(c -> { pending = false; return 1; }))
                 .then(Commands.literal("regenerate").executes(c -> { pending = true; return 1; })));
     }
@@ -65,10 +78,11 @@ public final class MobMapIcons {
         if (pending != null) {          // commands run here, outside command handling
             boolean rebuild = pending;
             pending = null;
-            AutoIcons.start(mc, rebuild, rebuild && AUTORUN, false);
+            AutoIcons.start(mc, rebuild, rebuild && AUTORUN, true);
         }
-        if (++joinTicks == AutoIcons.DELAY_TICKS) {
-            AutoIcons.start(mc, false, false, true);
+        if (++joinTicks == AutoIcons.DELAY_TICKS || settingsChanged && joinTicks > AutoIcons.DELAY_TICKS) {
+            settingsChanged = false;
+            AutoIcons.start(mc, false, false, false);
         }
         AutoIcons.tick(mc);
         // Test runs: quit once the automatic run is done and any resource reload has finished.

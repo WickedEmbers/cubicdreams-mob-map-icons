@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Gives existing FTB Chunks icons (from FTB Library, mods like CubicDreams - Fairy Companion, or other packs) the same red/white ring,
+ * Gives existing FTB Chunks icons (from FTB Library, mods like CubicDreams - Fairy Companion, or other packs) the same ring,
  * by writing a replacement into our pack, which sits above them.
  * <ul>
  * <li>Picture icons (.png): the picture is scaled up by a whole number, so the pixel art stays sharp, and framed.</li>
@@ -32,7 +32,7 @@ final class IconWrapper {
 
     /** Wraps the icon of one mob. ext = "png" or "json" (what FTB uses for it). Returns true when a file was written. */
     static boolean wrap(Minecraft mc, ResourceManager rm, ResourceLocation id, String ext, boolean hostile,
-                        Path packAssets, Entity entityOrNull) throws Exception {
+                        Path packAssets, Entity entityOrNull, String kindKey) throws Exception {
         String rel = id.getNamespace() + "/" + id.getPath();
         ResourceLocation loc = ResourceLocation.fromNamespaceAndPath("ftblibrary", "textures/faces/" + rel + "." + ext);
         Resource src = topOther(rm, loc).orElse(null);
@@ -44,8 +44,7 @@ final class IconWrapper {
             }
             return true;
         }
-        JsonObject json;
-        try (Reader r = src.openAsReader()) { json = JsonParser.parseReader(r).getAsJsonObject(); }
+        JsonObject json = read(rm, id);
         if (json.has("slice")) {
             JsonObject sl = json.getAsJsonObject("slice");
             int w = sl.get("width").getAsInt(), h = sl.get("height").getAsInt();
@@ -68,7 +67,7 @@ final class IconWrapper {
             int tx = def == null ? 1 : Math.max(1, Math.round(k * w / 16f));
             int ty = def == null ? 1 : Math.max(1, Math.round(k * h / 16f));
             int texW = def == null ? w + 2 : def[0] * k, texH = def == null ? h + 2 : def[1] * k;
-            int edge = IconImage.abgrOf(hostile ? IconImage.HOSTILE_EDGE : IconImage.OTHER_EDGE);
+            int edge = IconImage.abgrOf(Config.edge(hostile));
             try (NativeImage ring = new NativeImage(texW, texH, true)) {
                 // The ring lies on the face's outer edge (inside it), like on our own icons, so FTB's dark rim
                 // still shows around it. (Just outside the face it covered that rim: fixed in 0.7.1.)
@@ -100,9 +99,39 @@ final class IconWrapper {
         } else {
             return false;   // whole mob skin with no cut-out: nothing sensible to frame
         }
+        json.addProperty(kindKey, "live");
         Files.createDirectories(out.getParent());
         Files.writeString(out, GSON.toJson(json), StandardCharsets.UTF_8);
         return true;
+    }
+
+    /** The live icon of FTB Library, a mod or another pack, or null. */
+    static JsonObject read(ResourceManager rm, ResourceLocation id) {
+        Resource src = topOther(rm, IconGenerator.faceLocation(id, "json")).orElse(null);
+        if (src == null) return null;
+        try (Reader r = src.openAsReader()) {
+            return JsonParser.parseReader(r).getAsJsonObject();
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
+    /**
+     * False when a live icon would cut the face out of the wrong place, because another mod gives the mob a different
+     * model with its own skin (Creeper Overhaul at Christmas, for example). Checked on every run, as such skins come and go.
+     */
+    static boolean fits(Minecraft mc, ResourceManager rm, JsonObject json, ResourceLocation id, Entity e) {
+        if (e == null || !json.has("use_mob_texture") || !json.get("use_mob_texture").getAsBoolean()) return true;
+        try {
+            ResourceLocation skin = mc.getEntityRenderDispatcher().getRenderer(e).getTextureLocation(e);
+            if (id.getNamespace().equals("minecraft") && !skin.getNamespace().equals("minecraft")) return false;
+            if (!json.has("default_image_size")) return true;
+            JsonObject d = json.getAsJsonObject("default_image_size");
+            int[] real = mainTextureSize(mc, rm, json, e);
+            return real == null || real[0] * d.get("height").getAsInt() == real[1] * d.get("width").getAsInt();
+        } catch (Throwable t) {
+            return true;
+        }
     }
 
     /** The picture scaled up by a whole number (to about 14 pixels) with a ring about 1/16 of the result around it. */
@@ -111,7 +140,7 @@ final class IconWrapper {
         int s = Math.max(1, Math.round(14f / n));
         int t = Math.max(1, Math.round(n * s / 14f));
         int ow = w * s + 2 * t, oh = h * s + 2 * t;
-        int edge = IconImage.abgrOf(hostile ? IconImage.HOSTILE_EDGE : IconImage.OTHER_EDGE);
+        int edge = IconImage.abgrOf(Config.edge(hostile));
         NativeImage out = new NativeImage(ow, oh, true);
         for (int y = 0; y < oh; y++)
             for (int x = 0; x < ow; x++) {

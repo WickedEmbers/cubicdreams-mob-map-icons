@@ -54,8 +54,20 @@ neoForge {
 }
 
 dependencies {
-    // GeckoLib (ATM10 8.6 ships 4.9.3). Compile only: the mod works without it and never ships it.
-    compileOnly files("libs/geckolib-neoforge-1.21.1-${geckolib_version}.jar")
+    // Compile only: the mod works without them and never ships them.
+    compileOnly "software.bernie.geckolib:geckolib-neoforge-${minecraft_version}:${geckolib_version}"
+    compileOnly("info.journeymap:journeymap-api-neoforge:${journeymap_api_version}") { transitive = false }
+}
+
+repositories {
+    exclusiveContent {
+        forRepository { maven { url = 'https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/' } }
+        filter { includeGroup 'software.bernie.geckolib' }
+    }
+    exclusiveContent {
+        forRepository { maven { url = 'https://jm.gserv.me/repository/maven-public/' } }
+        filter { includeGroup 'info.journeymap' }
+    }
 }
 
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {

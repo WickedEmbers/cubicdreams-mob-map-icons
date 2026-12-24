@@ -1,5 +1,17 @@
 # CubicDreams - Mob Map Icons: changelog
 
+- **1.1.0 (2026-12-24):** works with JourneyMap too, has settings, and copes better with trouble.
+  New: icons for JourneyMap in its own style, for mobs without a ready-made icon or for all; a settings screen (frames, colours, mobs to
+  leave alone, chat message, JourneyMap); `/mapicons` shows the state, and every command answers; icons are made again by
+  themselves when a mod's version or the chosen resource packs change.
+  Fixed: the creeper's icon with Creeper Overhaul's Christmas skin, and heads of mobs whose model another mod replaces with
+  GeckoLib; enemies outside the monster category had a white frame;
+  14 fish of Aquaculture got a different picture when made again; a mob from a broken mod that stops halfway while it's drawn could
+  crash the game, and one that crashes the game by itself did so on every join; one icon that couldn't be saved stopped all others; the pack was forced on again on every join after turning it off;
+  the mod worked for nothing without a map mod; the build steps for the source didn't work on a fresh copy.
+  All icons are made again once. Tested: small set with FTB Chunks alone, JourneyMap
+  alone, both and neither; update from 1.0.0; mods added, removed and updated; settings changed while playing; shaders on (Iris);
+  mobs made to fail on purpose. Full modpack with both maps: 986 icons, no reload, longest step 0.2 s.
 - **1.0.0 (2026-12-24):** the game no longer stands still at the first join. The icons are drawn a few at a time while you
   play, and the map shows them together at the end. Drawing them all also takes less work, because the whole mob is only
   drawn when its head can't be used. Leaving the world halfway is fine: the next join makes the rest. `/mapicons regenerate`
