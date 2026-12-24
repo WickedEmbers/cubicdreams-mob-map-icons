@@ -55,6 +55,23 @@ final class IconGenerator {
     /** Icon style. Bump when the look changes: packs made in another style are rebuilt on the next run. */
     static final String STYLE = "6-ring-all-inside";
 
+    static Path packDir(Minecraft mc) { return mc.gameDirectory.toPath().resolve("resourcepacks").resolve(PACK_DIR); }
+
+    /** The pack without icons. Both asset folders must exist when the game loads its resources, or it won't look in them later. */
+    static void writeSkeleton(Path pack) throws IOException {
+        Files.createDirectories(pack.resolve("assets/ftblibrary/textures/faces"));
+        Files.createDirectories(pack.resolve("assets").resolve(MobMapIcons.MODID));
+        Path meta = pack.resolve("pack.mcmeta");
+        if (!Files.exists(meta)) Files.writeString(meta,
+                "{\"pack\":{\"pack_format\":34,\"description\":\"Mob Map Icons: generated icons\"}}\n", StandardCharsets.UTF_8);
+        Path style = pack.resolve("mobmapicons-style.txt");
+        if (!Files.exists(style) && !hasFiles(pack.resolve("assets"))) Files.writeString(style, STYLE + "\n", StandardCharsets.UTF_8);
+    }
+
+    private static boolean hasFiles(Path dir) throws IOException {
+        try (Stream<Path> s = Files.walk(dir)) { return s.anyMatch(Files::isRegularFile); }
+    }
+
     /** made = icons written this run; message = one line for chat and log. */
     record Result(int made, Component message) {}
 
@@ -66,7 +83,7 @@ final class IconGenerator {
         long start = System.currentTimeMillis();
         Path game = mc.gameDirectory.toPath();
         Path work = game.resolve("mobmapicons");
-        Path pack = game.resolve("resourcepacks").resolve(PACK_DIR);
+        Path pack = packDir(mc);
         Path faces = pack.resolve("assets/ftblibrary/textures/faces");
         List<String> report = new ArrayList<>();
         report.add("entity,category,ftb_icon_before,head,icon,note");
@@ -79,10 +96,8 @@ final class IconGenerator {
                     && !(Files.exists(styleFile) && Files.readString(styleFile).trim().equals(STYLE))) rebuild = true;
             if (rebuild) deleteTree(pack);
             if (previews) deleteTree(work.resolve("preview"));
-            Files.createDirectories(faces);
+            writeSkeleton(pack);
             Files.writeString(styleFile, STYLE + "\n", StandardCharsets.UTF_8);
-            Files.writeString(pack.resolve("pack.mcmeta"),
-                    "{\"pack\":{\"pack_format\":34,\"description\":\"Mob Map Icons: generated icons\"}}\n", StandardCharsets.UTF_8);
             ResourceManager rm = mc.getResourceManager();
             for (EntityType<?> type : BuiltInRegistries.ENTITY_TYPE) {
                 ResourceLocation id = BuiltInRegistries.ENTITY_TYPE.getKey(type);

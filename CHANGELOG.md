@@ -1,5 +1,9 @@
 # CubicDreams - Mob Map Icons: changelog
 
+- **0.9.0 (2026-12-24):** no more full reload after the icons are made. Until now the game reloaded all its resources once,
+  including shaders, right after the first join. Now the mod prepares its pack while the game starts and only refreshes
+  the map icons. A full reload is still used if the pack was turned off or deleted. The icons look the same. The mod's
+  description no longer names JourneyMap, which it doesn't support yet.
 - **0.8.0 (2026-12-23):** Made ready for publishing: a new short readme, this mod's own guide, and the license texts. The game itself is unchanged from 0.7.1.
 - **0.7.1 (2026-12-16):** pig, villager and cow (live json icons) had their ring but no dark rim
   around it. The ring layer sat just outside the face, exactly over FTB's dark box margin. It now lies on the face's

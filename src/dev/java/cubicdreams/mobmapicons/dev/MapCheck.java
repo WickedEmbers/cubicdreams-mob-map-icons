@@ -34,9 +34,11 @@ public final class MapCheck {
                 PackRepository repo = mc.getResourcePackRepository();
                 repo.reload();
                 List<String> sel = new ArrayList<>(repo.getSelectedIds());
-                if (!sel.contains("file/MobMapIcons-Generated")) sel.add("file/MobMapIcons-Generated");
-                repo.setSelected(sel);
-                mc.options.updateResourcePacks(repo);
+                if (!sel.contains("file/MobMapIcons-Generated")) {
+                    sel.add("file/MobMapIcons-Generated");
+                    repo.setSelected(sel);
+                    mc.options.updateResourcePacks(repo);
+                }
                 stage = 1;
             } else if (stage == 1 && mc.getOverlay() == null && tick > 100) {
                 Path faces = mc.gameDirectory.toPath().resolve("resourcepacks/MobMapIcons-Generated/assets/ftblibrary/textures/faces");

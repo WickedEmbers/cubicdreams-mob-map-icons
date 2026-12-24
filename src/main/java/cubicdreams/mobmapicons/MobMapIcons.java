@@ -23,8 +23,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Client-only. On every world join it makes FTB Chunks map icons for mobs that have none, turns its resource pack on
- * and reloads when something changed. /mapicons generate does the same by hand; /mapicons regenerate starts over.
+ * Client-only. On every world join it makes FTB Chunks map icons for mobs that have none, and shows them without a
+ * resource reload where possible. /mapicons generate does the same by hand; /mapicons regenerate starts over.
  */
 @Mod(value = MobMapIcons.MODID, dist = Dist.CLIENT)
 public final class MobMapIcons {
@@ -37,6 +37,7 @@ public final class MobMapIcons {
 
     public MobMapIcons(IEventBus modBus, net.neoforged.fml.ModContainer container) {
         LOG.info("Mob Map Icons {}", container.getModInfo().getVersion());
+        modBus.addListener(AutoIcons::prepare);
         NeoForge.EVENT_BUS.addListener(MobMapIcons::commands);
         NeoForge.EVENT_BUS.addListener(MobMapIcons::tick);
         NeoForge.EVENT_BUS.addListener(MobMapIcons::loggedOut);

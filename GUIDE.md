@@ -1,6 +1,6 @@
 # CubicDreams - Mob Map Icons: guide
 
-Everything about version 0.8.0, for players and for anyone who wants to build or change the mod. The short version is in the [readme](README.md), and the history is in the [changelog](CHANGELOG.md).
+Everything about version 0.9.0, for players and for anyone who wants to build or change the mod. The short version is in the [readme](README.md), and the history is in the [changelog](CHANGELOG.md).
 
 ## Purpose
 Gives every mob a picture on the FTB Chunks map (M) instead of a red or white dot. JourneyMap support is planned.
@@ -18,10 +18,14 @@ No other mods' art is shipped.
      no head: a whole-mob view (from above if the mob is flat, like a butterfly); nothing drawn: a spawn-egg-colour badge;
   3. writes the new icons into the resource pack folder `resourcepacks/MobMapIcons-Generated/`
      (`assets/ftblibrary/textures/faces/<mod>/<mob>.png`, where FTB Library looks for mob faces);
-  4. if the pack is off, turns it on (this adds it to `resourcePacks` in `options.txt`) and reloads resources;
-     if it was on and new icons were made, reloads resources. Nothing new: no reload, no chat message.
-- First join on a new instance: about 10 s of rendering, then one resource reload (like F3+T). After that a join costs
-  a fraction of a second, until mods change.
+  4. if new icons were made, has FTB Library read its list of mob icons again. Shaders, sounds and the other textures
+     aren't touched. Nothing new: nothing happens, no chat message.
+- This works because the mod makes its empty pack and turns it on while the game starts, before the game loads its
+  resources (`AutoIcons.prepare`). It adds the pack to `resourcePacks` in `options.txt` only when the folder is new.
+- A full resource reload (like F3+T, with shaders) is only the fallback: when the pack was turned off or deleted while
+  the game ran, or when a future FTB Library changes how it loads icons. The log says which way was used.
+- First join on a new instance: the game stands still for about 10 s in a big modpack while the icons are drawn. After
+  that a join costs a fraction of a second, until mods change.
 - Mobs that already have an FTB Chunks icon (FTB's own vanilla faces, mods like CubicDreams - Fairy Companion, other packs) get the
   same ring, written into our pack (which sits above them):
   - picture icons (`.png`): scaled up by a whole number to about 14 pixels (sharp pixel art) and framed;
@@ -56,8 +60,8 @@ Keep a local copy of: the mod file, the source, the GeckoLib 4.9.3 jar, and the 
 ## Usage
 **Install on a clean instance**
 1. Close the game. Copy `cubicdreams_mob_map_icons-1.21.1-<version>.jar` into the instance's `mods/` folder. Every player who wants icons needs it; a server doesn't.
-2. Start the game and join a world. After a few seconds the chat says how many icons were made, and the game
-   reloads resources once (the loading bar). Then open the map with M.
+2. Start the game and join a world. The game stands still for a few seconds, then the chat says how many
+   icons were made. Open the map with M.
 3. Nothing else to do. When mods are added or updated, the next join fills in the new mobs.
 
 **What it changes in your instance:** `resourcepacks/MobMapIcons-Generated/` (icons it made), `mobmapicons/report.csv`
@@ -69,7 +73,7 @@ on the next start. Without the mod but with the folder, the icons keep working (
 
 **Test runs (developers):** small set: mods in `run/mods/`, then
 `MMI_AUTORUN=true LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runClient`
-(creates/opens the world `iconworld`, lets the automatic run happen, waits for the reload, quits). Add `MMI_MAPCHECK=true` (and optionally
+(creates/opens the world `iconworld`, lets the automatic run happen, waits for a reload if there is one, quits). Add `MMI_MAPCHECK=true` (and optionally
 `MMI_CHECKMOBS=mod:mob,...`) to also summon mobs and screenshot the FTB Chunks map into `run/screenshots/`.
 Full pack: the dev client can't load ATM10 (mixins that target lambda names fail in the decompiled dev game), so use a
 real client with portablemc 5.0.6 (`python3 -m venv pmc && pmc/bin/pip install portablemc==5.0.6`), a game folder with

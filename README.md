@@ -8,7 +8,7 @@ Gives every mob its own picture on the FTB Chunks map, instead of a red or white
 
 - When you join a world, the mod looks for mobs that have no map icon yet and draws one from the mob's own head. That works for mobs from other mods too.
 - **Red frame:** hostile. **White frame:** everything else.
-- The first join takes about ten seconds longer in a big modpack, followed by one short reload. After that it only works when new mobs appear.
+- **The first time you join a world**, the game stands still for a few seconds while the icons are made, about ten in a big modpack. That's normal. After that it only works when new mobs appear, for example after you add a mod.
 - `/mapicons generate` fills in missing icons by hand, and `/mapicons regenerate` makes them all again.
 
 The icons are made on your own computer, from the mods you have. They're saved as a resource pack called "MobMapIcons-Generated". Please don't share that pack, because the pictures in it come from other people's mods.
