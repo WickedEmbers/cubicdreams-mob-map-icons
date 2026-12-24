@@ -1,13 +1,14 @@
 # CubicDreams - Mob Map Icons: guide
 
-Everything about version 0.9.0, for players and for anyone who wants to build or change the mod. The short version is in the [readme](README.md), and the history is in the [changelog](CHANGELOG.md).
+Everything about version 1.0.0, for players and for anyone who wants to build or change the mod. The short version is in the [readme](README.md), and the history is in the [changelog](CHANGELOG.md).
 
 ## Purpose
 Gives every mob a picture on the FTB Chunks map (M) instead of a red or white dot. JourneyMap support is planned.
 No other mods' art is shipped.
 
 ## How it works
-- Client-only NeoForge mod. Every time you join a world (single player or server), it waits 2 seconds, then:
+- Client-only NeoForge mod. Every time you join a world (single player or server), it waits 2 seconds, then works through
+  the mobs a few at a time (at most about 6 ms per game tick, but at least one mob), so the game keeps running:
   1. goes through every mob type the game knows (so it adapts to whatever mods are installed) and skips those that
      already have an FTB Chunks icon (from FTB Library, a mod or another resource pack) or were made in an earlier run;
   2. for each remaining mob, creates it in memory (never spawned), finds the head: vanilla-style models by
@@ -24,8 +25,12 @@ No other mods' art is shipped.
   resources (`AutoIcons.prepare`). It adds the pack to `resourcePacks` in `options.txt` only when the folder is new.
 - A full resource reload (like F3+T, with shaders) is only the fallback: when the pack was turned off or deleted while
   the game ran, or when a future FTB Library changes how it loads icons. The log says which way was used.
-- First join on a new instance: the game stands still for about 10 s in a big modpack while the icons are drawn. After
-  that a join costs a fraction of a second, until mods change.
+- First join on a new instance: the icons are drawn while you play. In the full modpack (986 icons) that took about
+  20 to 30 s on a test computer without a graphics card, and no single step took longer than about 0.1 s. After that a
+  join costs almost nothing, until mods change.
+- Leaving the world stops the work. Finished icons are kept, and the next join makes the rest.
+- When all icons are made again (`/mapicons regenerate`, or a new icon style), they are first made in `mobmapicons/new-icons/`
+  and swapped in at the end, so the map keeps its old icons until then.
 - Mobs that already have an FTB Chunks icon (FTB's own vanilla faces, mods like CubicDreams - Fairy Companion, other packs) get the
   same ring, written into our pack (which sits above them):
   - picture icons (`.png`): scaled up by a whole number to about 14 pixels (sharp pixel art) and framed;
@@ -36,7 +41,7 @@ No other mods' art is shipped.
   (A pale opaque tile hiding it was tried in a mockup; the see-through look was preferred.)
 - The pack folder holds `mobmapicons-style.txt`. When a newer version changes the look, it notices the old style and
   remakes all icons once on the next join.
-- `/mapicons generate` does the same by hand; `/mapicons regenerate` deletes the pack's icons and makes them all again.
+- `/mapicons generate` does the same by hand; `/mapicons regenerate` makes them all again.
 - A short report of the last run is in `mobmapicons/report.csv`.
 
 ## Dependencies and environment
@@ -60,8 +65,8 @@ Keep a local copy of: the mod file, the source, the GeckoLib 4.9.3 jar, and the 
 ## Usage
 **Install on a clean instance**
 1. Close the game. Copy `cubicdreams_mob_map_icons-1.21.1-<version>.jar` into the instance's `mods/` folder. Every player who wants icons needs it; a server doesn't.
-2. Start the game and join a world. The game stands still for a few seconds, then the chat says how many
-   icons were made. Open the map with M.
+2. Start the game and join a world. The icons are made while you play, then the chat says how many
+   there are. Open the map with M.
 3. Nothing else to do. When mods are added or updated, the next join fills in the new mobs.
 
 **What it changes in your instance:** `resourcepacks/MobMapIcons-Generated/` (icons it made), `mobmapicons/report.csv`

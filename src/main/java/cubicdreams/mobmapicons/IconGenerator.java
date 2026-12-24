@@ -29,6 +29,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.Iterator;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -36,7 +37,7 @@ import java.util.stream.Stream;
  * Renders each mob off screen (head only when a head is found, else the whole mob, else a spawn egg badge),
  * crops and shrinks it to 14x14 inside a 1-pixel red (hostile) or white square frame, and writes a resource pack for FTB Chunks plus a report.
  */
-final class IconGenerator {
+final class IconGenerator implements AutoCloseable {
     private static final int N = 256;        // off-screen canvas size
     private static final int ICON = 16;      // final icon size, outline included
     static float TOP_PITCH = Float.parseFloat(System.getProperty("cubicdreams_mob_map_icons.toppitch", "-70"));
@@ -48,7 +49,6 @@ final class IconGenerator {
         int w = b[2] - b[0] + 1, h = b[3] - b[1] + 1;
         return Math.max(w, h) >= 3 * Math.max(1, Math.min(w, h));
     }
-    private IconGenerator() {}
 
     static final String PACK_DIR = "MobMapIcons-Generated";
     static final String PACK_ID = "file/" + PACK_DIR;
@@ -75,119 +75,162 @@ final class IconGenerator {
     /** made = icons written this run; message = one line for chat and log. */
     record Result(int made, Component message) {}
 
+    private final Minecraft mc;
+    private final boolean rebuild, previews;
+    private final Path work, pack, assets, faces;
+    private final Iterator<EntityType<?>> types = BuiltInRegistries.ENTITY_TYPE.iterator();
+    private final List<String> report = new ArrayList<>(List.of("entity,category,ftb_icon_before,head,icon,note"));
+    private final TextureTarget target;
+    private int made, heads, bodies, eggs, failed, framedExisting, steps;
+    private long busy, longest;     // nanoseconds spent, in total and in the longest step
+    private String longestAt = "";
+
     /**
+     * Starts a run that draws a few mobs at a time, so the game keeps going. Call step() until it returns a result, or close().
      * rebuild = false: only mobs with no icon at all (not in other packs or mods, and not already in our pack folder).
-     * rebuild = true: empty our pack first and make everything again. previews = also write the head/body/side previews.
+     * rebuild = true: make everything again next to the pack, and swap it in at the end, so the map never misses an icon.
+     * previews = also write the head/body/side previews.
      */
-    static Result run(Minecraft mc, boolean rebuild, boolean previews) {
-        long start = System.currentTimeMillis();
-        Path game = mc.gameDirectory.toPath();
-        Path work = game.resolve("mobmapicons");
-        Path pack = packDir(mc);
-        Path faces = pack.resolve("assets/ftblibrary/textures/faces");
-        List<String> report = new ArrayList<>();
-        report.add("entity,category,ftb_icon_before,head,icon,note");
-        int made = 0, heads = 0, bodies = 0, eggs = 0, failed = 0, framedExisting = 0;
-        TextureTarget target = new TextureTarget(N, N, true, Minecraft.ON_OSX);
+    IconGenerator(Minecraft mc, boolean rebuild, boolean previews) throws IOException {
+        this.mc = mc;
+        this.previews = previews;
+        work = mc.gameDirectory.toPath().resolve("mobmapicons");
+        pack = packDir(mc);
+        // Icons made by an older version in a different style are all redone once.
+        Path styleFile = pack.resolve("mobmapicons-style.txt");
+        this.rebuild = rebuild || Files.isDirectory(pack)
+                && !(Files.exists(styleFile) && Files.readString(styleFile).trim().equals(STYLE));
+        writeSkeleton(pack);
+        assets = this.rebuild ? work.resolve("new-icons") : pack.resolve("assets");
+        faces = assets.resolve("ftblibrary/textures/faces");
+        if (this.rebuild) deleteTree(assets);
+        if (previews) deleteTree(work.resolve("preview"));
+        target = new TextureTarget(N, N, true, Minecraft.ON_OSX);
+        mc.getMainRenderTarget().bindWrite(true);
+    }
+
+    @Override
+    public void close() { target.destroyBuffers(); }
+
+    /** Works on mobs until the time is used up, at least on one. Returns the result when all are done, else null. */
+    Result step(long budgetNanos) {
+        long start = System.nanoTime(), now = start;
+        steps++;
         try {
-            // Icons made by an older version in a different style are all redone once.
-            Path styleFile = pack.resolve("mobmapicons-style.txt");
-            if (!rebuild && Files.isDirectory(pack)
-                    && !(Files.exists(styleFile) && Files.readString(styleFile).trim().equals(STYLE))) rebuild = true;
-            if (rebuild) deleteTree(pack);
-            if (previews) deleteTree(work.resolve("preview"));
-            writeSkeleton(pack);
-            Files.writeString(styleFile, STYLE + "\n", StandardCharsets.UTF_8);
-            ResourceManager rm = mc.getResourceManager();
-            for (EntityType<?> type : BuiltInRegistries.ENTITY_TYPE) {
-                ResourceLocation id = BuiltInRegistries.ENTITY_TYPE.getKey(type);
-                String ftb = ftbIcon(rm, id);
-                Path file = faces.resolve(id.getNamespace() + "/" + id.getPath() + ".png");
-                if (!ftb.equals("none")) {                          // has an icon from FTB, a mod or another pack: frame it
-                    Path ours = faces.resolve(id.getNamespace() + "/" + id.getPath() + "." + ftb);
-                    if (!ftb.equals("invisible") && !Files.exists(ours)) {
-                        Entity ent = null;
-                        try {
-                            if (ftb.equals("json")) ent = type.create(mc.level);
-                            if (IconWrapper.wrap(mc, rm, id, ftb, type.getCategory() == MobCategory.MONSTER, pack.resolve("assets"), ent)) {
-                                made++; framedExisting++;
-                            }
-                        } catch (Throwable t) {
-                            MobMapIcons.LOG.warn("Could not frame the existing icon of {}", id, t);
-                        } finally {
-                            if (ent != null) ent.discard();
-                        }
-                    }
-                    if (!previews) continue;
-                }
-                if (Files.exists(file) && !previews) continue;      // we made it in an earlier run
-                Entity e;
-                try { e = type.create(mc.level); } catch (Throwable t) { e = null; }
-                if (!(e instanceof LivingEntity le) || e instanceof Player || e instanceof ArmorStand) continue;
-                String headHow = "none", used, note = "";
-                NativeImage head = null, body = null, side = null, icon;
-                EntityRenderDispatcher d = mc.getEntityRenderDispatcher();
-                try {
-                    HeadIsolator.Isolation iso = HeadIsolator.isolate(d.getRenderer(le), le);
-                    headHow = iso.how();
-                    if (iso.found()) {
-                        try { head = framed(mc, target, le, 180f, 180f, 0f); } finally { iso.restore(); }
-                    }
-                    body = framed(mc, target, le, 168f, 156f, 0f);
-                    side = framed(mc, target, le, 90f, 90f, 0f);
-                    // Flat mobs (butterflies, rays, starfish) are edge-on from the front: look from above instead.
-                    if (body == null || flat(body)) {
-                        NativeImage top = framed(mc, target, le, 180f, 180f, TOP_PITCH);
-                        if (top != null) {
-                            if (body != null) body.close();
-                            body = top;
-                            note = "top view";
-                        }
-                    }
-                } catch (Throwable t) {
-                    note = (t.getClass().getSimpleName() + ": " + t.getMessage()).replace(',', ';').replace('\n', ' ');
-                    MobMapIcons.LOG.warn("Render failed for {}", id, t);
-                }
-                if (head != null) { icon = head; used = "head"; heads++; }
-                else if (body != null) { icon = body; used = "body"; bodies++; }
-                else {
-                    SpawnEggItem egg = SpawnEggItem.byId(type);
-                    if (egg != null) { icon = IconImage.eggBadge(egg.getColor(0), egg.getColor(1), ICON - 2); used = "egg"; eggs++; }
-                    else { icon = null; used = "failed"; failed++; }
-                }
-                if (icon != null) {   // 14x14 picture inside a 1-pixel red (hostile) or white frame
-                    NativeImage ringed = IconImage.ring(icon, ICON, type.getCategory() == MobCategory.MONSTER);
-                    if (icon != head && icon != body) icon.close();
-                    icon = ringed;
-                }
-                String flat = id.getNamespace() + "__" + id.getPath().replace('/', '_');
-                if (previews) {
-                    if (head != null) save(head, work.resolve("preview/head/" + flat + ".png"));
-                    if (body != null) save(body, work.resolve("preview/body/" + flat + ".png"));
-                    if (side != null) save(side, work.resolve("preview/side/" + flat + ".png"));
-                    if (icon != null) save(icon, work.resolve("preview/final/" + flat + ".png"));
-                }
-                if (side != null) side.close();
-                if (icon != null && ftb.equals("none") && !Files.exists(file)) { save(icon, file); made++; }
-                if (head != null) head.close();
-                if (body != null) body.close();
-                if (icon != null) icon.close();
-                report.add(String.join(",", id.toString(), type.getCategory().getName(), ftb, headHow, used, note));
-                e.discard();
+            while (types.hasNext() && now - start < budgetNanos) {
+                EntityType<?> type = types.next();
+                one(type);
+                long t = System.nanoTime();
+                if (t - now > longest) { longest = t - now; longestAt = EntityType.getKey(type).toString(); }
+                now = t;
             }
-            Files.createDirectories(work);
-            Files.write(work.resolve("report.csv"), report, StandardCharsets.UTF_8);
+            if (!types.hasNext()) finishFiles();
         } catch (IOException ex) {
             MobMapIcons.LOG.error("Could not write icons", ex);
             return new Result(0, Component.literal("Mob Map Icons: could not write files: " + ex.getMessage()));
         } finally {
-            target.destroyBuffers();
             mc.getMainRenderTarget().bindWrite(true);
+            busy += System.nanoTime() - start;
         }
-        String msg = String.format("Mob Map Icons: %d new map icons (%d existing icons framed; drew %d mobs: %d heads, %d whole mobs, %d egg badges, %d not drawable) in %.1f s",
-                made, framedExisting, heads + bodies + eggs + failed, heads, bodies, eggs, failed, (System.currentTimeMillis() - start) / 1000.0);
-        MobMapIcons.LOG.info(msg);
+        if (types.hasNext()) return null;
+        String msg = String.format("Mob Map Icons: %d new map icons (%d existing icons framed; drew %d mobs: %d heads, %d whole mobs, %d egg badges, %d not drawable)",
+                made, framedExisting, heads + bodies + eggs + failed, heads, bodies, eggs, failed);
+        MobMapIcons.LOG.info("{} in {} s of work over {} ticks, longest {} ms ({})", msg,
+                String.format("%.1f", busy / 1e9), steps, longest / 1_000_000, longestAt);
         return new Result(made, Component.literal(msg));
+    }
+
+    int made() { return made; }
+
+    private void finishFiles() throws IOException {
+        if (rebuild) {
+            Files.createDirectories(faces);
+            deleteTree(pack.resolve("assets"));
+            Files.move(assets, pack.resolve("assets"));
+        }
+        writeSkeleton(pack);
+        Files.writeString(pack.resolve("mobmapicons-style.txt"), STYLE + "\n", StandardCharsets.UTF_8);
+        Files.createDirectories(work);
+        Files.write(work.resolve("report.csv"), report, StandardCharsets.UTF_8);
+    }
+
+    private void one(EntityType<?> type) throws IOException {
+        ResourceManager rm = mc.getResourceManager();
+        ResourceLocation id = BuiltInRegistries.ENTITY_TYPE.getKey(type);
+        String ftb = ftbIcon(rm, id);
+        Path file = faces.resolve(id.getNamespace() + "/" + id.getPath() + ".png");
+        if (!ftb.equals("none")) {                          // has an icon from FTB, a mod or another pack: frame it
+            Path ours = faces.resolve(id.getNamespace() + "/" + id.getPath() + "." + ftb);
+            if (!ftb.equals("invisible") && !Files.exists(ours)) {
+                Entity ent = null;
+                try {
+                    if (ftb.equals("json")) ent = type.create(mc.level);
+                    if (IconWrapper.wrap(mc, rm, id, ftb, type.getCategory() == MobCategory.MONSTER, assets, ent)) {
+                        made++; framedExisting++;
+                    }
+                } catch (Throwable t) {
+                    MobMapIcons.LOG.warn("Could not frame the existing icon of {}", id, t);
+                } finally {
+                    if (ent != null) ent.discard();
+                }
+            }
+            if (!previews) return;
+        }
+        if (Files.exists(file) && !previews) return;      // we made it in an earlier run
+        Entity e;
+        try { e = type.create(mc.level); } catch (Throwable t) { e = null; }
+        if (!(e instanceof LivingEntity le) || e instanceof Player || e instanceof ArmorStand) return;
+        String headHow = "none", used, note = "";
+        NativeImage head = null, body = null, side = null, icon;
+        EntityRenderDispatcher d = mc.getEntityRenderDispatcher();
+        try {
+            HeadIsolator.Isolation iso = HeadIsolator.isolate(d.getRenderer(le), le);
+            headHow = iso.how();
+            if (iso.found()) {
+                try { head = framed(mc, target, le, 180f, 180f, 0f); } finally { iso.restore(); }
+            }
+            boolean needBody = head == null || previews;    // the whole mob is only drawn when it's used
+            if (needBody) body = framed(mc, target, le, 168f, 156f, 0f);
+            if (previews) side = framed(mc, target, le, 90f, 90f, 0f);
+            // Flat mobs (butterflies, rays, starfish) are edge-on from the front: look from above instead.
+            if (needBody && (body == null || flat(body))) {
+                NativeImage top = framed(mc, target, le, 180f, 180f, TOP_PITCH);
+                if (top != null) {
+                    if (body != null) body.close();
+                    body = top;
+                    note = "top view";
+                }
+            }
+        } catch (Throwable t) {
+            note = (t.getClass().getSimpleName() + ": " + t.getMessage()).replace(',', ';').replace('\n', ' ');
+            MobMapIcons.LOG.warn("Render failed for {}", id, t);
+        }
+        if (head != null) { icon = head; used = "head"; heads++; }
+        else if (body != null) { icon = body; used = "body"; bodies++; }
+        else {
+            SpawnEggItem egg = SpawnEggItem.byId(type);
+            if (egg != null) { icon = IconImage.eggBadge(egg.getColor(0), egg.getColor(1), ICON - 2); used = "egg"; eggs++; }
+            else { icon = null; used = "failed"; failed++; }
+        }
+        if (icon != null) {   // 14x14 picture inside a 1-pixel red (hostile) or white frame
+            NativeImage ringed = IconImage.ring(icon, ICON, type.getCategory() == MobCategory.MONSTER);
+            if (icon != head && icon != body) icon.close();
+            icon = ringed;
+        }
+        String flat = id.getNamespace() + "__" + id.getPath().replace('/', '_');
+        if (previews) {
+            if (head != null) save(head, work.resolve("preview/head/" + flat + ".png"));
+            if (body != null) save(body, work.resolve("preview/body/" + flat + ".png"));
+            if (side != null) save(side, work.resolve("preview/side/" + flat + ".png"));
+            if (icon != null) save(icon, work.resolve("preview/final/" + flat + ".png"));
+        }
+        if (side != null) side.close();
+        if (icon != null && ftb.equals("none") && !Files.exists(file)) { save(icon, file); made++; }
+        if (head != null) head.close();
+        if (body != null) body.close();
+        if (icon != null) icon.close();
+        report.add(String.join(",", id.toString(), type.getCategory().getName(), ftb, headHow, used, note));
+        e.discard();
     }
 
     /**

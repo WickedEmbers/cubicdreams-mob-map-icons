@@ -54,7 +54,10 @@ public final class MobMapIcons {
                 .then(Commands.literal("regenerate").executes(c -> { pending = true; return 1; })));
     }
 
-    private static void loggedOut(ClientPlayerNetworkEvent.LoggingOut e) { joinTicks = 0; }
+    private static void loggedOut(ClientPlayerNetworkEvent.LoggingOut e) {
+        joinTicks = 0;
+        AutoIcons.cancel();
+    }
 
     private static void tick(ClientTickEvent.Post e) {
         Minecraft mc = Minecraft.getInstance();
@@ -62,12 +65,12 @@ public final class MobMapIcons {
         if (pending != null) {          // commands run here, outside command handling
             boolean rebuild = pending;
             pending = null;
-            AutoIcons.generateAndApply(mc, rebuild, rebuild && AUTORUN, false);
-            return;
+            AutoIcons.start(mc, rebuild, rebuild && AUTORUN, false);
         }
         if (++joinTicks == AutoIcons.DELAY_TICKS) {
-            AutoIcons.generateAndApply(mc, false, false, true);
+            AutoIcons.start(mc, false, false, true);
         }
+        AutoIcons.tick(mc);
         // Test runs: quit once the automatic run is done and any resource reload has finished.
         if (AUTORUN && AutoIcons.lastRunDone && mc.getOverlay() == null && joinTicks > AutoIcons.DELAY_TICKS + 100
                 && !Boolean.getBoolean("cubicdreams_mob_map_icons.mapcheck")) mc.stop();

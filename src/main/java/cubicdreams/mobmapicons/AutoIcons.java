@@ -53,11 +53,41 @@ final class AutoIcons {
         }
     }
 
-    /** Generate, then turn the pack on and/or reload resources only when something changed. */
-    static void generateAndApply(Minecraft mc, boolean rebuild, boolean previews, boolean quietWhenNothingNew) {
-        IconGenerator.Result r = IconGenerator.run(mc, rebuild, previews);
-        boolean reloading = apply(mc, r.made() > 0 || rebuild);
-        if (mc.player != null && (r.made() > 0 || !quietWhenNothingNew))
+    /** Drawing time per game tick (there are 20 a second). At least one mob is drawn, however long it takes. */
+    private static final long BUDGET_NANOS = 6_000_000;
+    private static IconGenerator job;       // the run in progress, or null
+    private static boolean quiet;           // no chat message when nothing is new
+    private static boolean unshown;         // an interrupted run left icons that the map doesn't know yet
+
+    /** Starts making icons, a few per tick. A run in progress is replaced. */
+    static void start(Minecraft mc, boolean rebuild, boolean previews, boolean quietWhenNothingNew) {
+        cancel();
+        quiet = quietWhenNothingNew;
+        try {
+            job = new IconGenerator(mc, rebuild, previews);
+        } catch (IOException ex) {
+            MobMapIcons.LOG.error("Could not start making icons", ex);
+        }
+    }
+
+    /** Stops the run in progress. Finished icons stay, and the next run makes the rest. */
+    static void cancel() {
+        if (job == null) return;
+        unshown |= job.made() > 0;
+        job.close();
+        job = null;
+    }
+
+    /** Every tick in a world: continues the run, and shows the icons when it's done. */
+    static void tick(Minecraft mc) {
+        if (job == null || mc.getOverlay() != null) return;     // not during a resource reload
+        IconGenerator.Result r = job.step(BUDGET_NANOS);
+        if (r == null) return;
+        job.close();
+        job = null;
+        boolean reloading = apply(mc, r.made() > 0 || unshown);
+        unshown = false;
+        if (mc.player != null && (r.made() > 0 || !quiet))
             mc.player.displayClientMessage(Component.literal(r.message().getString()
                     + (reloading ? ". Reloading resources so the map shows them." : ".")), false);
         lastRunDone = true;
@@ -91,6 +121,7 @@ final class AutoIcons {
      * already on the graphics card are dropped, so they load again when needed. Returns false if that isn't possible.
      */
     private static boolean refreshIcons(Minecraft mc) {
+        long start = System.nanoTime();
         Path assets = IconGenerator.packDir(mc).resolve("assets");
         List<ResourceLocation> pictures = new ArrayList<>();
         try (Stream<Path> s = Files.walk(assets)) {
@@ -108,7 +139,7 @@ final class AutoIcons {
             icons.reload(CompletableFuture::completedFuture, mc.getResourceManager(), InactiveProfiler.INSTANCE,
                     InactiveProfiler.INSTANCE, Runnable::run, Runnable::run).join();
             for (ResourceLocation id : pictures) mc.getTextureManager().release(id);
-            MobMapIcons.LOG.info("Refreshed the map icons without a resource reload");
+            MobMapIcons.LOG.info("Refreshed the map icons without a resource reload, in {} ms", (System.nanoTime() - start) / 1_000_000);
             return true;
         } catch (Exception | LinkageError ex) {
             MobMapIcons.LOG.warn("Could not refresh the map icons on their own, reloading all resources", ex);

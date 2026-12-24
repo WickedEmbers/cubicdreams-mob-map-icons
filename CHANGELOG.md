@@ -1,5 +1,11 @@
 # CubicDreams - Mob Map Icons: changelog
 
+- **1.0.0 (2026-12-24):** the game no longer stands still at the first join. The icons are drawn a few at a time while you
+  play, and the map shows them together at the end. Drawing them all also takes less work, because the whole mob is only
+  drawn when its head can't be used. Leaving the world halfway is fine: the next join makes the rest. `/mapicons regenerate`
+  keeps the old icons on the map until the new ones are ready. The icons look the same as in 0.9.0.
+  Tested: small set, first join, update from 0.8.0 (the icon files are identical), mobs added later, leaving halfway,
+  regenerate, pack turned off by hand; full modpack, first join and map: 986 icons, no reload, longest step 0.1 s.
 - **0.9.0 (2026-12-24):** no more full reload after the icons are made. Until now the game reloaded all its resources once,
   including shaders, right after the first join. Now the mod prepares its pack while the game starts and only refreshes
   the map icons. A full reload is still used if the pack was turned off or deleted. The icons look the same. The mod's
