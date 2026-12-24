@@ -6,3 +6,4 @@ df69907f0ba894e9d7133107392e33aab76c304384ee26e84e28419a09d1418c  cubicdreams_mo
 214b075fda6b37b671d749cc4c4636604c2a585904893428a7fbf06ae38a40fd  cubicdreams_mob_map_icons-1.21.1-0.7.0.jar
 5ddb24420f312dcea38fe63ae5731afb0a7bd980b157f60e704ecc16a1541c91  cubicdreams_mob_map_icons-1.21.1-0.7.1.jar
 7db7b1da9ab10ffaea81b15a6aa7461e9901e67891aa80ab65921c882b59de44  cubicdreams_mob_map_icons-1.21.1-0.8.0.jar
+c8bf00a96446355874dcd1b4eb42f4df9d0de222fff899559fe9a88748109edd  cubicdreams_mob_map_icons-1.21.1-0.9.0.jar
