@@ -1,8 +1,14 @@
 # CubicDreams - Mob Map Icons
 
+<img src="docs/images/logo.png" alt="Logo of Mob Map Icons" width="160">
+
 *A small dream from the CubicDreams collection, by WickedEmbers. Made with AI tools, for fun, and free for the community.*
 
 Gives every mob its own picture on the map, instead of a red or white dot. Works with FTB Chunks and JourneyMap. For Minecraft 1.21.1 (NeoForge).
+
+![Above: FTB Chunks on its own, with dots. Below: the same map with an icon for every mob.](docs/images/before-and-after.png)
+
+*Before and after, on the FTB Chunks map.*
 
 ## What it does
 
@@ -16,6 +22,22 @@ Gives every mob its own picture on the map, instead of a red or white dot. Works
 The icons are made on your own computer, from the mods you have. They're saved as a resource pack called "MobMapIcons-Generated". Please don't share that pack, because the pictures in it come from other people's mods.
 
 The details are in the [guide](GUIDE.md).
+
+## Pictures
+
+![The FTB Chunks map with an icon for every mob](docs/images/map-with-icons.png)
+
+*Every mob has its own icon. Red frames are hostile, white frames are everything else.*
+
+![The minimap with mob icons](docs/images/minimap.png)
+
+*They're on the minimap too, shown larger than usual here.*
+
+![JourneyMap with mob icons in its markers](docs/images/journeymap.png)
+
+*On JourneyMap, zoomed in.*
+
+The mobs are from Minecraft, Naturalist, Twilight Forest, Critters and Companions, and Creeper Overhaul.
 
 ## Install
 

@@ -34,7 +34,7 @@ neoForge {
             systemProperty 'cubicdreams_mob_map_icons.toppitch', System.getenv('MMI_TOPPITCH') ?: '-70'
             programArguments.addAll '--width', '1280', '--height', '720'
         }
-        // Same as client, but in run-atm/ with the ATM10 8.6 server pack's mods and configs plus extra mob mods.
+        // Same as client, but in run-atm/ for a second set of mods and settings, such as a modpack.
         atmClient {
             client()
             sourceSet = sourceSets.dev

@@ -88,7 +88,7 @@ Mods, Mob Map Icons, Config, or the file `config/cubicdreams_mob_map_icons.toml`
 | Java | 21 (OpenJDK 21) |
 | Gradle wrapper / ModDevGradle | 9.2.1 / 2.0.149 |
 | GeckoLib (compile only, optional at runtime) | 4.9.3, downloaded by Gradle |
-| JourneyMap API (compile only) | 2.0.0-1.21.1-SNAPSHOT, downloaded by Gradle |
+| JourneyMap API (compile only) | 2.0.0-1.21.1-20260529.024614-31, downloaded by Gradle |
 | JourneyMap (target map) | 6.0.9 |
 | FTB Library / FTB Chunks (target maps) | 2101.1.39 / 2101.1.24 |
 
@@ -97,7 +97,7 @@ Build from scratch (Linux, Java 21):
 1. Get the source of this repository and open its folder.
 2. `./gradlew --no-daemon --max-workers=2 build -x test` → `build/libs/cubicdreams_mob_map_icons-1.21.1-<version>.jar`
 
-Keep a local copy of: the mod file, the source, the GeckoLib 4.9.3 and JourneyMap API jars (Gradle keeps them in its cache), and the ATM10 8.6 server pack if you want to repeat the full-pack test.
+Keep a local copy of: the mod file, the source, the GeckoLib 4.9.3 and JourneyMap API jars (Gradle keeps them in its cache).
 
 ## Usage
 **Install on a clean instance**
@@ -117,20 +117,13 @@ on the next start. Without the mod but with the folder, the icons keep working (
 `MMI_AUTORUN=true LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runClient`
 (creates/opens the world `iconworld`, lets the automatic run happen, waits for a reload if there is one, quits). Add `MMI_MAPCHECK=true` (and optionally
 `MMI_CHECKMOBS=mod:mob,...`) to also summon mobs and screenshot the FTB Chunks map into `run/screenshots/`.
-Full pack: the dev client can't load ATM10 (mixins that target lambda names fail in the decompiled dev game), so use a
-real client with portablemc 5.0.6 (`python3 -m venv pmc && pmc/bin/pip install portablemc==5.0.6`), a game folder with
-the server pack's `mods/ config/ kubejs/ defaultconfigs/` plus the extra mods and the release jar, minus `IrisSearch-1.8.4-neoforge.jar`
-(needs Iris, which is client-only), and:
-`LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x720x24" pmc/bin/portablemc --main-dir <dir> start neoforge::21.1.266 -u Dev --jvm-arg=-Xmx8G --jvm-arg=-Dcubicdreams_mob_map_icons.autorun=true`
+Large modpacks often don't start in the development client, because some mods only work in the normal game. Use a normal
+NeoForge client with the pack and the mod file for those, and start it with `-Dcubicdreams_mob_map_icons.autorun=true`.
 Contact sheet: `python3 -I tools/sheet.py <game dir>/mobmapicons out.png [missing|all]` (needs Pillow).
 
 ## Technical notes
-- Releases 0.2.0 and 0.3.0 were built and tested against: Minecraft 1.21.1, NeoForge 21.1.266, ATM10 8.6 server pack
-  (`ServerFiles-8.6.zip`, SHA-256 394e4b38…c963c894, CurseForge file 9620727) plus extra mob mods: Born in Chaos 1.7.6,
-  Critters and Companions 2.7.0, Naturalist 2.0.7, Doggy Talents Next 1.19.1, Illager Invasion 21.1.6 (+ Puzzles Lib 21.1.66),
-  Ribbits 4.1.6, Golem Overhaul 1.1.1, Guard Villagers 2.4.12 (all from Modrinth). Not covered: Ghosts 1.4.0 (not on Modrinth),
-  CubicDreams - Fairy Companion (has its own icons).
-- Ten entities get no icon in ATM10 8.6, mostly invisible helpers (twilightforest:plateau_boss, create:package, iceandfire:dragon_egg…);
+- Tested in small games and in a large modpack with several hundred mods.
+- In that modpack, ten entities get no icon, mostly invisible helpers (twilightforest:plateau_boss, create:package, iceandfire:dragon_egg…);
   they keep FTB's default dot.
 - Copyright: the mod ships no art from other mods; icons are made on the player's machine. The generated pack contains
   pictures derived from other mods' textures: fine for personal use, don't publish it.
